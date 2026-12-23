@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
 import { welcomeTemplate } from "../templates/welcome.template.js"
+import { loginAlertTemplate } from '../templates/loginAlert.template.js';
 
 
 const transporter = nodemailer.createTransport({
@@ -47,6 +48,42 @@ Educational banking simulation. No real funds are involved.`;
 };
 
 
+const sendLoginEmail = async (name, email, details) => {
+
+    const subject = "Vaultora | Successful Login Notification";
+
+    const text = `Hello ${name},
+
+A successful login was detected on your Vaultora account.
+
+Login Details:
+
+Email: ${email}
+Date: ${details.date}
+Time: ${details.time} IST
+Browser: ${details.browser}
+Operating System: ${details.os}
+Device: ${details.device}
+IP Address: ${details.ip}
+
+If you recognise this activity, no further action is required.
+
+If you did not initiate this login, please change your password immediately.
+
+Never share your password, OTP or transaction PIN with anyone.
+
+Warm regards,
+Team Vaultora`;
+
+    const html = loginAlertTemplate(name, email, details);
+
+    return sendEmail(email, subject, text, html);
+};
 
 
-export { sendRegistrationEmail };
+
+
+export { 
+    sendRegistrationEmail,
+    sendLoginEmail,
+ };

@@ -5,6 +5,8 @@ import { asyncHandler } from '../utils/asynchandler.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { sendRegistrationEmail } from '../services/email.service.js';
+import { getLoginDetails } from '../utils/getLoginDetails.js';
+import { sendLoginEmail } from '../services/email.service.js';
 
 
 const registerUser = asyncHandler(async (req, res) => {
@@ -32,11 +34,11 @@ const registerUser = asyncHandler(async (req, res) => {
         password,
     });
 
-try {
-    await sendRegistrationEmail(user.name, user.email);
-} catch (error) {
-    console.error("Registration email failed:", error.message);
-}
+
+    sendRegistrationEmail(user.name, user.email)
+        .catch((error) => {
+            console.error("Registration email failed:", error.message);
+        });
 
     const createdUser = {
         userId: user._id,
@@ -92,6 +94,13 @@ const loginUser = asyncHandler(async (req, res) => {
         secured: false,
         sameSite: 'strict'
     }
+
+    const loginDetails = getLoginDetails(req);
+
+    sendLoginEmail(user.name, user.email, loginDetails)
+        .catch((error) => {
+            console.error("Login email failed:", error.message);
+        });
 
     return res
         .status(200)
