@@ -8,7 +8,7 @@ const errorHandler = (err, req, res, next) => {
 
     const statusCode =
       error.statusCode ||
-      (error instanceof mongoose.ErrorValidationError ||
+      (error instanceof mongoose.Error.ValidationError ||
         error instanceof mongoose.Error.CastError
         ? 400
         : 500

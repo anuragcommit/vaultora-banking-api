@@ -22,7 +22,7 @@ const userSchema = new mongoose.Schema({
         minlength: [6, "minimum 6 characters required"],
         select: false,
     },
-}, {timeStamps: true});
+}, {timestamps: true});
 
 
 userSchema.pre("save", async function(next) {
@@ -33,12 +33,12 @@ userSchema.pre("save", async function(next) {
     const hashedPassword = await bcrypt.hash(this.password, 10);
     this.password = hashedPassword;
 
-    return next();
+    return;
 });
 
 
 userSchema.methods.comparePassword = async function (password) {
-    
+
     return await bcrypt.compare(password, this.password)
 }
 
@@ -46,4 +46,4 @@ userSchema.methods.comparePassword = async function (password) {
 const User = mongoose.model("User", userSchema);
 
 
-export default User;
+export  {User};
