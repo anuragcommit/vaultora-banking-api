@@ -1,7 +1,24 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
+import userRouter from './routes/user.routes.js';
+import helmet from 'helmet';
+import  {rateLimit}  from 'express-rate-limit';
+import { ApiError } from './utils/ApiError.js';
+import { errorHandler } from './middleware/error.middleware.js';
 
 const app = express();
+
+
+app.use(helmet());
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per window
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many requests, try again later." },
+});
+app.use("/api", limiter);
 
 
 app.use(express.json());
@@ -9,5 +26,9 @@ app.use(cookieParser());
 
 
 
+app.use("/api/users", userRouter)
 
+
+
+app.use(errorHandler);
 export default app;
