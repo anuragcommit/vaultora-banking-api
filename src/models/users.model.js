@@ -22,6 +22,12 @@ const userSchema = new mongoose.Schema({
         minlength: [6, "minimum 6 characters required"],
         select: false,
     },
+    systemUser: {
+        type: Boolean,
+        immutable: true,
+        default: false,
+        select: false,
+    },
 }, {timestamps: true});
 
 

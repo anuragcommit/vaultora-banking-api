@@ -1,10 +1,12 @@
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import userRouter from './routes/user.routes.js';
+import accountRouter from './routes/account.routes.js'
 import helmet from 'helmet';
 import  {rateLimit}  from 'express-rate-limit';
 import { ApiError } from './utils/ApiError.js';
 import { errorHandler } from './middleware/error.middleware.js';
+import transactionRoutes from './routes/transaction.routes.js'
 
 const app = express();
 
@@ -27,6 +29,8 @@ app.use(cookieParser());
 
 
 app.use("/api/users", userRouter)
+app.use("/api/accounts", accountRouter);
+app.use("/api/transactions", transactionRoutes);
 
 
 
