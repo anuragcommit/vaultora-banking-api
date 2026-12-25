@@ -212,13 +212,13 @@ function alertTemplate(safeName, rows, type) {
     `);
 }
 
-export function verificationTemplate(otp) {
+export function verificationTemplate(otp, reset = false) {
     return emailLayout("Vaultora | Verify your email", "Your verification code expires in 5 minutes.", `
         <h2 style="margin:0 0 12px;text-align:center;font-size:25px;color:#0f172a;">
             Verify your email
         </h2>
         <p style="margin:0 0 24px;text-align:center;color:#475569;font-size:15px;line-height:24px;">
-            Enter this code on the Vaultora registration page to finish creating your profile.
+            ${reset ? "Enter this code on the Vaultora password reset page to choose a new password." : "Enter this code on the Vaultora registration page to finish creating your profile."}
         </p>
         <div style="background:#f0fdf9;border:1px solid #a7f3d0;border-radius:12px;padding:24px 8px;text-align:center;">
             <p style="margin:0 0 12px;font-size:12px;letter-spacing:1.5px;font-weight:bold;color:#047857;">VERIFICATION CODE</p>

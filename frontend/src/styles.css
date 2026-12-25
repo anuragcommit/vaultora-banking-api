@@ -1030,3 +1030,170 @@ nav a:hover {
     gap: 22px;
   }
 }
+
+.stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+}
+.recovery {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 20px 0;
+}
+.recovery > .panel,
+.profile,
+.payment {
+  width: min(100%, 540px);
+  margin: auto;
+}
+.recovery > .panel {
+  width: min(100%, 440px);
+}
+.recovery form {
+  padding: 0;
+  gap: 12px;
+}
+.recovery .digits {
+  width: 100%;
+  height: 54px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  text-align: center;
+  font: 600 25px monospace;
+  letter-spacing: 0.42em;
+  background: var(--bg);
+}
+.recovery .digits:focus-visible {
+  outline: 2px solid var(--accent) !important;
+}
+.strength meter {
+  width: 100%;
+  display: block;
+}
+.settings {
+  align-items: start;
+}
+.settings h2,
+.payment h2 {
+  font-size: 26px;
+}
+.settings input,
+.payment input {
+  height: 40px;
+}
+.bank .stack p,
+.recovery p,
+.payment p {
+  font-size: 14px;
+}
+.payment select {
+  display: block;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px;
+  width: 100%;
+  margin-top: 6px;
+}
+.payment,
+.receipt,
+.movement,
+.identifier,
+.digits {
+  font-variant-numeric: tabular-nums;
+}
+.identifier,
+.exit,
+.movement span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.identifier {
+  flex-wrap: wrap;
+  font-size: 14px;
+}
+.identifier button {
+  padding: 6px;
+}
+.identifier code,
+.receipt code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.exit {
+  padding: 10px;
+  width: 100%;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+}
+.exit:hover {
+  color: var(--accent);
+}
+.profile-menu .panel {
+  width: 205px;
+}
+.badge {
+  font-weight: 650;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 22px;
+  padding: 4px 10px;
+}
+.badge[data-status="ACTIVE"] {
+  background: #ccfbeb;
+  color: #065f46;
+}
+.badge[data-status="FROZEN"] {
+  background: #fef3c7;
+  color: #854d0e;
+}
+.balance .badge[data-status="CLOSED"] {
+  color: var(--muted);
+}
+.movement {
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+.movement small {
+  color: var(--muted);
+}
+.receipt > svg {
+  width: 34px;
+  height: 34px;
+}
+.bank .btn:active {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bank main > section,
+  .bank main > .dashboard-grid,
+  .profile-menu[open] > .panel,
+  .app dialog[open],
+  .receipt > svg,
+  .recovery form {
+    animation: enter 0.17s ease-out;
+  }
+}
+@media (max-width: 800px) {
+  .settings {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .payment .field input {
+    width: 100%;
+  }
+  .bank .stack {
+    gap: 10px;
+  }
+}
+
+.bank dialog[open] {
+  max-height: 90dvh;
+  overflow: auto;
+}

@@ -14,7 +14,14 @@ import { Brand, Toggle, Notice } from "./ui";
 import Art from "./Art";
 import { login, register, sendOtp, errorText } from "./api";
 import { useSession } from "./store";
-function Field({ name, label, type = "text", icon: Icon, autoComplete }) {
+export function Field({
+  name,
+  label,
+  type = "text",
+  icon: Icon,
+  autoComplete,
+  ...props
+}) {
   const [visible, set] = useState(false);
   return (
     <div>
@@ -22,16 +29,13 @@ function Field({ name, label, type = "text", icon: Icon, autoComplete }) {
       <div className="field">
         <Icon />
         <input
+          {...props}
           id={name}
           name={name}
           type={visible ? "text" : type}
           required
           autoComplete={autoComplete}
-          minLength={
-            name === "password" && autoComplete === "new-password"
-              ? 6
-              : undefined
-          }
+          minLength={autoComplete === "new-password" ? 6 : undefined}
         />
         {type === "password" && (
           <button
@@ -183,6 +187,11 @@ export default function Auth({ signup = false }) {
                 />
               </div>
             </div>
+          )}
+          {!signup && (
+            <Link to="/forgot-password" className="accent justify-self-end">
+              Forgot password?
+            </Link>
           )}
           {error && <div role="alert">{error}</div>}
           <button className="btn" disabled={busy}>

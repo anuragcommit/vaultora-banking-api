@@ -1,7 +1,6 @@
 import { verificationTemplate } from "../templates/loginAlert.template.js";
 import { User } from '../models/users.model.js'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { RegistrationOtp } from '../models/otp.model.js';
 import jwt from 'jsonwebtoken';
 import { asyncHandler } from '../utils/asynchandler.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -147,7 +146,7 @@ const loginUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Email and Password is required");
     }
 
-    const user = await User.findOne({ email }).select("+password");
+    const user = await User.findOne({ email }).select("+password +systemUser");
     if (!user) {
         throw new ApiError(401, "Invalid credentials");
     }
@@ -159,6 +158,8 @@ const loginUser = asyncHandler(async (req, res) => {
 
     const loggedInUser = {
         userId: user._id,
+        systemUser: user.systemUser === true,
+        createdAt: user.createdAt,
         email: user.email,
         name: user.name,
     }
@@ -198,12 +199,14 @@ const loginUser = asyncHandler(async (req, res) => {
 
 const getCurrentUser = asyncHandler(async (req, res) => {
 
-    const user = await User.findById(req.user.userId).select("name email");
+    const user = await User.findById(req.user.userId).select("name email createdAt +systemUser");
     if (!user) {
         throw new ApiError(401, "User does not exist");
     }
 
     const currentUser = {
+        systemUser: user.systemUser === true,
+        createdAt: user.createdAt,
         userId: user._id,
         name: user.name,
         email: user.email
@@ -383,13 +386,13 @@ const sendPasswordResetOTP = async (email) => {
             `Your Vaultora password reset code is ${otp}.
             This code expires in 5 minutes.
             Never share this code with anyone.`,
-            verificationTemplate(otp)
+            verificationTemplate(otp, true)
         );
 
     } catch (error) {
 
-        await PasswordResetOtp.deleteOne({
-            _id: email,
+        await OTP.deleteOne({
+            email, purpose: "PASSWORD_RESET",
             digest: hash
         });
 
@@ -511,9 +514,9 @@ const resetPassword = asyncHandler(async (req, res) => {
 
 
         // 8. Find valid OTP and increment attempts
-        const code = await PasswordResetOtp.findOneAndUpdate(
+        const code = await OTP.findOneAndUpdate(
             {
-                _id: normalizedEmail,
+                email: normalizedEmail, purpose: "PASSWORD_RESET",
                 expiresAt: {
                     $gt: new Date()
                 },
@@ -527,7 +530,7 @@ const resetPassword = asyncHandler(async (req, res) => {
                 }
             },
             { session }
-        );
+        ).select("+digest");
 
 
         // 9. Verify OTP
@@ -548,9 +551,9 @@ const resetPassword = asyncHandler(async (req, res) => {
 
 
         // 11. Consume OTP
-        await PasswordResetOtp.deleteOne(
+        await OTP.deleteOne(
             {
-                _id: normalizedEmail
+                _id: code._id
             },
             { session }
         );
@@ -602,7 +605,7 @@ export {
     getCurrentUser,
     logoutUser,
     updateProfile,
-    updatePassword.
+    updatePassword,
     forgotPassword,
     resetPassword,
 }

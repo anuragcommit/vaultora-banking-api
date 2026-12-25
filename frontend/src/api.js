@@ -1,3 +1,5 @@
+import { useSession } from "./store";
+import { toast } from "sonner";
 import axios from "axios";
 const client = axios.create({
   baseURL: "/api",
@@ -13,9 +15,52 @@ export const sendOtp = (email) => post("/users/send-otp", { email });
 export const register = (body) => post("/users/register", body);
 export const currentUser = () => post("/users/current-user", {});
 export const login = (body) => post("/users/login", body);
-export const createAccount = () => post("/accounts/create-account", {});
+async function authenticated(path, body = {}) {
+  const user = useSession.getState().user;
+  try {
+    const result = await post(path, body);
+    if (useSession.getState().user?.userId !== user?.userId)
+      throw new Error("Session changed");
+    return result;
+  } catch (err) {
+    if (
+      err.response?.status === 401 &&
+      err.response.data?.message !== "Invalid password" &&
+      useSession.getState().user === user
+    ) {
+      useSession.getState().clear();
+      toast.error("Session expired. Sign in again.");
+    }
+    throw err;
+  }
+}
+export const logout = () => authenticated("/users/logout");
+export const saveProfile = (name) =>
+  authenticated("/users/update-profile", { name });
+export const changePassword = (body) =>
+  authenticated("/users/update-password", body);
+export const forgotPassword = (email) =>
+  post("/users/forgot-password", { email });
+export const resetPassword = (body) => post("/users/reset-password", body);
+export const transfer = (body, funding) =>
+  authenticated(
+    funding ? "/transactions/system/initial-funds" : "/transactions",
+    body,
+  );
+export const createAccount = () =>
+  authenticated("/accounts/create-account", {});
 export function errorText(error, creating = false) {
   const status = error.response?.status;
+  const message = error.response?.data?.message;
+  if (message === "Invalid password") return "Current password is incorrect.";
+  if (creating && status === 400)
+    return "The server could not validate the account details.";
+  if (
+    [400, 403, 404, 409, 422].includes(status) &&
+    typeof message === "string" &&
+    message.length < 140
+  )
+    return message;
   if (creating && (!status || status >= 500))
     return "Account creation could not be confirmed. Check with support before retrying.";
   return (

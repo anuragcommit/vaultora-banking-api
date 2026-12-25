@@ -12,12 +12,35 @@ try {
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  let keys = [],
+    systemUser = false;
   let signedIn = false,
     checks = 0,
     offline = false,
     opened = 0;
   await page.route("**/api/**", (route) => {
     const path = new URL(route.request().url()).pathname;
+    const body = route.request().postDataJSON() || {};
+    const ok = (data = {}) =>
+      route.fulfill({ json: { success: true, data, message: "OK" } });
+    if (path.endsWith("/logout") || path.endsWith("/update-password")) {
+      signedIn = false;
+      return ok();
+    }
+    if (path.endsWith("/update-profile")) return ok({ name: body.name });
+    if (path.endsWith("/forgot-password") || path.endsWith("/reset-password"))
+      return ok();
+    if (path.startsWith("/api/transactions")) {
+      keys.push(body.idempotencyKey);
+      if (keys.length === 1) return route.abort();
+      return ok({
+        ...body,
+        fromAccount: body.fromAccount || "d".repeat(24),
+        _id: "c".repeat(24),
+        createdAt: new Date(),
+        status: "COMPLETED",
+      });
+    }
     if (path.endsWith("/login")) signedIn = true;
     if (path.endsWith("/current-user")) {
       checks++;
@@ -57,6 +80,7 @@ try {
           name: "Test",
           email: "test@example.invalid",
           userId: "test",
+          systemUser,
         },
         message: "Test response",
       },
@@ -65,8 +89,11 @@ try {
   for (const [width, height] of [
     [1366, 768],
     [1920, 1080],
-    [360, 820],
+    [768, 1024],
+    [390, 844],
   ]) {
+    keys = [];
+    systemUser = false;
     checks = 0;
     opened = 0;
     const fit = async (label) => {
@@ -157,15 +184,45 @@ try {
     assert.equal(await emi.locator("output").innerText(), "₹8,333");
     for (let i = 1; i <= 2; i++) {
       await page.getByRole("button", { name: "New account" }).click();
-      await page.locator("dialog .btn").click();
-      await page.locator("dialog").waitFor({ state: "hidden" });
+      await page.locator("dialog[open] .btn").click();
+      await page.locator("dialog[open]").waitFor({ state: "hidden" });
     }
     await fit("With accounts");
     await page.getByRole("combobox").selectOption({ index: 1 });
     await page.getByRole("button", { name: "Privacy mode" }).click();
     assert.equal(await page.locator("code").innerText(), "••••••••");
     await check();
-    await page.locator('a.shortcut[href="/accounts"]').click();
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const nav = (path) => page.locator('nav a[href="/' + path + '"]').click();
+    await click("Privacy mode");
+    await page.locator('a.shortcut[href="/transfer"]').click();
+    await page.fill("#receiver", "b".repeat(24));
+    await page.fill("#amount", "1200");
+    await click("Review transfer");
+    await check();
+    await click("Confirm");
+    await click("Retry");
+    await page.locator(".receipt").waitFor();
+    await check();
+    assert(keys[0] && keys[0] === keys[1]);
+    await click("New transfer");
+    await page.fill("#receiver", "b".repeat(24));
+    await page.fill("#amount", "1200");
+    await click("Review transfer");
+    await click("Confirm");
+    await page.locator(".receipt").waitFor();
+    assert.notEqual(keys[2], keys[0]);
+    await page.getByText("View activity").click();
+    await page.locator(".movement").first().click();
+    await click("Close");
+    await nav("profile");
+    await click("Edit name");
+    await page.fill("#name", "New Name");
+    await click("Save changes");
+    await page.getByText("New Name", { exact: true }).waitFor();
+    await check();
+    await nav("accounts");
     await page.waitForURL("**/accounts");
     await page.reload();
     await page
@@ -182,13 +239,55 @@ try {
     await page.locator(".bank").waitFor();
     assert.equal(checks, 3);
     await page.getByRole("button", { name: "New account" }).click();
-    await page.locator("dialog .btn").click();
+    await page.locator("dialog[open] .btn").click();
     await page.waitForURL("**/login");
     await page.locator("#email").waitFor();
     assert.equal(checks, 3);
     await page.goto("http://127.0.0.1:4188/dashboard");
     await page.waitForURL("**/login");
     assert.equal(checks, 4);
+    await page.getByText("Forgot password?").click();
+    await page.locator(".recovery").waitFor();
+    await page.fill("#email", "mock@example.invalid");
+    await click("Send code");
+    await page.fill("#reset-code", "123456");
+    await click("Continue");
+    async function passwords() {
+      await page.fill("#newPassword", "password2");
+      await page.fill("#confirmPassword", "password2");
+      await check();
+    }
+    await passwords();
+    await click("Reset password");
+    await page.getByText("Password reset", { exact: true }).waitFor();
+    await page.getByText("Back to sign in").click();
+    await page.waitForURL("**/login");
+    async function login() {
+      await page.fill("#email", "mock@example.invalid");
+      await page.fill("#password", "password2");
+      await click("Sign in");
+      await page.locator(".bank").waitFor();
+    }
+    await login();
+    assert.equal(await page.locator('a[href="/funding"]').count(), 0);
+    await nav("settings");
+    await page.fill("#oldPassword", "password1");
+    await passwords();
+    await click("Change password");
+    await page.waitForURL("**/login");
+    systemUser = true;
+    await login();
+    await page.locator("summary.avatar").click();
+    await page.getByText("Initial funding", { exact: true }).click();
+    await page.fill("#receiver", "b".repeat(24));
+    await page.fill("#amount", "1000");
+    await click("Review funding");
+    await click("Confirm");
+    await page.locator(".receipt").waitFor();
+    await page.locator("summary.avatar").click();
+    await click("Sign out");
+    await click("Confirm sign out");
+    await page.waitForURL("**/login");
     console.log("Passed", width);
   }
   assert.deepEqual(errors, []);

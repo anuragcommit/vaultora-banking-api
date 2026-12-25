@@ -26,6 +26,7 @@ export const sendEmail = async (to, subject, text, html) => {
     return info;
 };
 
+
 const sendRegistrationEmail = async (name, email) => {
     const subject = "Welcome to Vaultora | Registration Successful";
 
@@ -86,4 +87,5 @@ Team Vaultora`;
 export { 
     sendRegistrationEmail,
     sendLoginEmail,
+    sendEmail,
  };

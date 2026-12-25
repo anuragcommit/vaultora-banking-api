@@ -1,10 +1,17 @@
 import { create } from "zustand";
+const empty = { user: null, accounts: [], receipts: [], selected: "" };
 export const useSession = create((set) => ({
-  user: null,
-  accounts: [],
-  signIn: (user) => set({ user, accounts: [] }),
-  clear: () => set({ user: null, accounts: [] }),
-  add: (account) => set((s) => ({ accounts: [account, ...s.accounts] })),
+  ...empty,
+  signIn: (user) => set({ ...empty, user }),
+  clear: () => set(empty),
+  update: (user) => set((s) => ({ user: { ...s.user, ...user } })),
+  select: (selected) => set({ selected }),
+  record: (receipt) =>
+    set((s) => ({
+      receipts: [receipt, ...s.receipts.filter((t) => t._id !== receipt._id)],
+    })),
+  add: (account) =>
+    set((s) => ({ selected: account._id, accounts: [account, ...s.accounts] })),
 }));
 const media = matchMedia("(prefers-color-scheme: dark)");
 export const useTheme = create((set) => ({

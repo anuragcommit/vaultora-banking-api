@@ -1,3 +1,8 @@
+import { Identifier, SignOut, initials } from "./Identity";
+export { Profile } from "./Identity";
+import { PasswordForm } from "./Security";
+import { Activity } from "./Payments";
+export { Activity };
 import { Projection, project, money } from "./Projection";
 import { useRef, useState } from "react";
 import {
@@ -8,13 +13,11 @@ import {
   Outlet,
 } from "react-router-dom";
 import {
-  Copy,
+  Send,
   Eye,
   EyeOff,
   Calculator,
   PiggyBank,
-  ChevronRight,
-  CircleCheck,
   LayoutDashboard,
   ArrowLeftRight,
   Wallet,
@@ -77,9 +80,15 @@ export function Bank() {
             }}
           >
             <summary className="avatar" aria-label="Profile menu">
-              {privacy ? <User /> : user.name.slice(0, 1).toUpperCase()}
+              {privacy ? <User /> : initials(user.name)}
             </summary>
             <div className="panel">
+              {user.systemUser === true && (
+                <Link to="/funding" onClick={() => (menu.current.open = false)}>
+                  <Wallet />
+                  Initial funding
+                </Link>
+              )}
               {pages.slice(3).map(([path, label, Icon]) => (
                 <Link
                   key={path}
@@ -90,6 +99,7 @@ export function Bank() {
                   {label}
                 </Link>
               ))}
+              <SignOut menu={menu} />
             </div>
           </details>
         </header>
@@ -107,7 +117,7 @@ function Create() {
   const dialog = useRef(null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  const { add, clear } = useSession();
+  const { add } = useSession();
   async function submit() {
     if (busy) return;
     setBusy(true);
@@ -115,14 +125,11 @@ function Create() {
     try {
       const { data, message } = await createAccount();
       add(data);
-      dialog.current.close();
+      dialog.current?.close();
       toast.success(message);
     } catch (err) {
       const msg = errorText(err, true);
-      if (err.response?.status === 401) {
-        clear();
-        toast.error(msg);
-      } else setError(msg);
+      setError(msg);
     } finally {
       setBusy(false);
     }
@@ -168,18 +175,6 @@ function Create() {
     </>
   );
 }
-export function Activity() {
-  return (
-    <section className="panel">
-      <i>
-        <ArrowLeftRight />
-      </i>
-      <h3 className="mt-4">Transaction history unavailable</h3>
-      <p>Vaultura can’t retrieve your transaction history yet.</p>
-    </section>
-  );
-}
-
 function Slider({ label, value, display, onChange, ...limits }) {
   return (
     <label>
@@ -278,17 +273,10 @@ function Planner({ sip, switchMode }) {
 
 function Dashboard({ accounts, user }) {
   const privacy = useOutletContext();
-  const [selected, select] = useState("");
+  const { selected, select, receipts } = useSession();
   const [mode, switchMode] = useState("SIP");
   const account = accounts.find((a) => a._id === selected) ?? accounts[0];
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(account._id);
-      toast.success("Account ID copied");
-    } catch {
-      toast.error("Clipboard unavailable. Select the ID to copy it.");
-    }
-  }
+
   return (
     <>
       <div className="row greeting">
@@ -315,7 +303,11 @@ function Dashboard({ accounts, user }) {
               <span className="flex items-center gap-2">
                 <Wallet /> {account?.currency ?? "INR"} account
               </span>
-              {account && <small>{account.status}</small>}
+              {account && (
+                <small className="badge" data-status={account.status}>
+                  {account.status}
+                </small>
+              )}
             </div>
             <p>Available balance</p>
             <h3>{privacy ? "••••••" : "Unavailable"}</h3>
@@ -336,50 +328,37 @@ function Dashboard({ accounts, user }) {
                     ))}
                   </select>
                 )}
-                <div className="row">
-                  <code>{privacy ? "••••••••" : account._id}</code>
-                  {!privacy && (
-                    <button aria-label="Copy account ID" onClick={copy}>
-                      <Copy />
-                    </button>
-                  )}
-                </div>
+                <Identifier key={account._id} id={account._id} />
               </>
             ) : (
               <small>No accounts opened this session.</small>
             )}
           </section>
           <div className="actions">
-            {pages.slice(1, 4).map(([path, label, Icon]) => (
-              <Link key={path} className="shortcut" to={"/" + path}>
-                <Icon />
-                {label}
-              </Link>
-            ))}
+            {[pages[1], ["transfer", "Transfer", Send], pages[2]].map(
+              ([path, label, Icon]) => (
+                <Link key={path} className="shortcut" to={"/" + path}>
+                  <Icon />
+                  {label}
+                </Link>
+              ),
+            )}
           </div>
-          <section className="panel recent">
-            <div className="row">
+          {receipts.length ? (
+            <Activity recent />
+          ) : (
+            <section className="panel recent">
               <h3>Recent activity</h3>
-              <Link aria-label="View accounts" to="/accounts">
-                <ChevronRight />
-              </Link>
-            </div>
-            {accounts.slice(0, 2).map((a) => (
-              <div key={a._id} className="event">
-                <CircleCheck />
-                {a.currency} account opened{" "}
-                {privacy ? "" : " · " + a._id.slice(-4)}
-              </div>
-            ))}
-            <div className="event">
-              <CircleCheck />
-              Signed in
-            </div>
-            <p>
-              Only this session is shown. Transaction history and cash flow
-              totals are unavailable.
-            </p>
-          </section>
+              {accounts.slice(0, 2).map((a) => (
+                <div key={a._id} className="event">
+                  <Wallet />
+                  {a.currency} account opened{" "}
+                  {privacy ? "" : " · " + a._id.slice(-4)}
+                </div>
+              ))}
+              <p className="mt-3">No transfers submitted this session.</p>
+            </section>
+          )}
         </div>
         <div className="min-w-0">
           {["SIP", "EMI"].map((m) => (
@@ -394,7 +373,7 @@ function Dashboard({ accounts, user }) {
 }
 export function Accounts({ home = false }) {
   const { accounts, user } = useSession();
-  const privacy = useOutletContext();
+  const select = useSession((s) => s.select);
   if (home) return <Dashboard accounts={accounts} user={user} />;
   return (
     <>
@@ -409,56 +388,65 @@ export function Accounts({ home = false }) {
       </section>
       <h3>Opened this session</h3>
       <p>
-        Only accounts created since this sign-in appear here. The full account
-        list is unavailable.
+        Earlier accounts are not listed. You can enter a saved account ID to
+        transfer funds.
       </p>
+      {!accounts.length && (
+        <Link className="btn mt-4 secondary" to="/transfer">
+          Transfer using an ID
+        </Link>
+      )}
       {accounts.map((a) => (
-        <section key={a._id} className="panel mt-4">
-          <strong>
-            {a.currency} account · {a.status}
-          </strong>
-          <p>Account ID · {privacy ? "••••••••" : a._id}</p>
-          <p>Opened {new Date(a.createdAt).toLocaleString("en-IN")}</p>
+        <section key={a._id} className="panel mt-4 stack">
+          <div className="row">
+            <strong>{a.currency} account</strong>
+            <span className="badge" data-status={a.status}>
+              {a.status}
+            </span>
+          </div>
+          <Identifier id={a._id} />
+          <div className="row">
+            <p>Opened {new Date(a.createdAt).toLocaleString("en-IN")}</p>
+            {a.status === "ACTIVE" && (
+              <Link
+                className="accent"
+                to="/transfer"
+                onClick={() => select(a._id)}
+              >
+                Transfer money
+              </Link>
+            )}
+          </div>
         </section>
       ))}
     </>
   );
 }
-export function Profile() {
-  const privacy = useOutletContext();
-  const { name, email, userId } = useSession((s) => s.user);
-  return (
-    <section className="panel">
-      <h2>Profile</h2>
-      {Object.entries({ Name: name, Email: email, "User ID": userId }).map(
-        ([key, value]) => (
-          <div className="mt-5" key={key}>
-            <p>{key}</p>
-            {privacy ? "••••••" : value}
-          </div>
-        ),
-      )}
-    </section>
-  );
-}
 export function Preferences() {
   const { mode, setMode } = useTheme();
   return (
-    <section className="panel">
-      <h2>Appearance</h2>
-      <p>Choose a theme for this device.</p>
-      <div className="flex flex-wrap gap-3 mt-5">
-        {["system", "light", "dark"].map((m) => (
-          <button
-            key={m}
-            aria-pressed={m === mode}
-            className={"btn capitalize " + (mode === m ? "" : "secondary")}
-            onClick={() => setMode(m)}
-          >
-            {m}
-          </button>
-        ))}
-      </div>
-    </section>
+    <div className="dashboard-grid settings">
+      <section className="panel">
+        <h2>Appearance</h2>
+        <p>Choose a theme for this device.</p>
+        <div className="flex flex-wrap gap-3 mt-5">
+          {["system", "light", "dark"].map((m) => (
+            <button
+              key={m}
+              aria-pressed={m === mode}
+              className={"btn capitalize " + (mode === m ? "" : "secondary")}
+              onClick={() => setMode(m)}
+            >
+              {m}
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="panel stack">
+        <h2>Security</h2>
+        <p>Changing your password signs you out.</p>
+        <PasswordForm />
+      </section>
+    </div>
   );
 }

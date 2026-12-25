@@ -11,6 +11,10 @@ import {
 import { Landing } from "./Landing";
 import { lazy, Suspense, useEffect, useState } from "react";
 
+const Recovery = lazy(() =>
+  import("./Security").then((m) => ({ default: m.Recovery })),
+);
+const Payments = lazy(() => import("./Payments"));
 const Auth = lazy(() => import("./Public"));
 const Notifications = lazy(() =>
   import("sonner").then((m) => ({ default: m.Toaster })),
@@ -33,6 +37,9 @@ const titles = {
   "/settings": "Settings",
   "/profile": "Profile",
   "/register": "Create account",
+  "/forgot-password": "Reset password",
+  "/transfer": "Transfer",
+  "/funding": "Initial funding",
   "/login": "Sign in",
 };
 
@@ -97,12 +104,21 @@ function App() {
       </title>
       {location.pathname !== "/" && (
         <Suspense fallback={null}>
-          <Notifications theme={dark ? "dark" : "light"} />
+          <Notifications
+            offset={96}
+            mobileOffset={{ bottom: 96, left: 16, right: 16 }}
+            duration={2200}
+            theme={dark ? "dark" : "light"}
+          />
         </Suspense>
       )}
       <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<Landing />} />
+          <Route
+            path="/forgot-password"
+            element={user ? <Navigate to="/dashboard" replace /> : <Recovery />}
+          />
           {["login", "register"].map((p) => (
             <Route
               key={p}
@@ -120,6 +136,17 @@ function App() {
             <Route element={<Bank />}>
               <Route path="dashboard" element={<Accounts home />} />
               <Route path="accounts" element={<Accounts />} />
+              <Route path="transfer" element={<Payments key="transfer" />} />
+              <Route
+                path="funding"
+                element={
+                  user?.systemUser === true ? (
+                    <Payments key="funding" funding />
+                  ) : (
+                    <Navigate to="/dashboard" replace />
+                  )
+                }
+              />
               <Route path="transactions" element={<Activity />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Preferences />} />
