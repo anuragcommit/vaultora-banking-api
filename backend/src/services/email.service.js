@@ -13,7 +13,7 @@ const transporter = nodemailer.createTransport({
 });
 
 
-const sendEmail = async (to, subject, text, html) => {
+export const sendEmail = async (to, subject, text, html) => {
     
     const info = await transporter.sendMail({
         from: `"Vaultora" <${process.env.EMAIL_USER}>`,

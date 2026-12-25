@@ -1,3 +1,4 @@
+import "dotenv/config";
 import cookieParser from 'cookie-parser';
 import express from 'express';
 import userRouter from './routes/user.routes.js';
@@ -7,8 +8,14 @@ import  {rateLimit}  from 'express-rate-limit';
 import { ApiError } from './utils/ApiError.js';
 import { errorHandler } from './middleware/error.middleware.js';
 import transactionRoutes from './routes/transaction.routes.js'
+import cors from 'cors';
 
 const app = express();
+
+app.use(cors({
+    origin: process.env.CLIENT_URL,
+    credentials: true
+}));
 
 
 app.use(helmet());

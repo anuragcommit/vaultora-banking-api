@@ -21,7 +21,15 @@ const loginAlertTemplate = (name, email, details) => {
         ["IP Address", details.ip]
     ];
 
-    const detailsRows = loginDetails.map(([label, value]) => `
+    return alertTemplate(safeName, loginDetails);
+};
+
+export const transactionTemplate = (name, rows, type) =>
+    alertTemplate(escapeHtml(name), rows, type);
+
+function alertTemplate(safeName, rows, type) {
+    const summary = type ? "Your Vaultora account has been " + type.toLowerCase() + "ed." : "";
+    const detailsRows = rows.map(([label, value]) => `
         <tr>
             <td style="
                 padding:12px 20px;
@@ -35,7 +43,7 @@ const loginAlertTemplate = (name, email, details) => {
                 padding:12px 20px;
                 font-size:14px;
                 font-weight:600;
-                color:#0f172a;
+                color:${label === "Amount" ? (type === "Debit" ? "#dc2626" : "#10B981") : "#0f172a"};
                 overflow-wrap:anywhere;
             ">
                 ${escapeHtml(value)}
@@ -43,6 +51,187 @@ const loginAlertTemplate = (name, email, details) => {
         </tr>
     `).join("");
 
+    return emailLayout("Vaultora " + (type || "Login") + " Notification",
+        summary || "A successful login was detected on your Vaultora account.", `
+                                <div style="
+                                    text-align:center;
+                                    margin-bottom:24px;
+                                ">
+
+                                    <span style="
+                                        display:inline-block;
+                                        width:64px;
+                                        height:64px;
+                                        line-height:64px;
+                                        border-radius:50%;
+                                        background-color:#d1fae5;
+                                        color:#059669;
+                                        font-size:32px;
+                                        font-weight:bold;
+                                    ">
+                                        &#10003;
+                                    </span>
+
+                                </div>
+
+                                <h2 style="
+                                    margin:0 0 12px;
+                                    text-align:center;
+                                    font-size:25px;
+                                    color:#0f172a;
+                                ">
+                                    ${type || "Login"} Successful
+                                </h2>
+
+                                <p style="
+                                    margin:0 0 30px;
+                                    text-align:center;
+                                    color:#64748b;
+                                    font-size:15px;
+                                    line-height:24px;
+                                ">
+                                    ${summary || "Your Vaultora account has been accessed."}
+                                </p>
+
+                                <p style="
+                                    font-size:16px;
+                                    color:#1e293b;
+                                    line-height:26px;
+                                ">
+                                    Hello <strong>${safeName}</strong>,
+                                </p>
+
+                                <p style="
+                                    font-size:15px;
+                                    line-height:26px;
+                                    color:#475569;
+                                ">
+                                    ${type ? "Please review the transaction details below." : "We detected a successful login to your Vaultora account. For your security, please review the login details below."}
+                                </p>
+
+                                <!-- Login Details -->
+
+                                <table role="presentation" width="100%"
+                                    cellpadding="0" cellspacing="0"
+                                    style="
+                                        margin-top:25px;
+                                        background-color:#f8fafc;
+                                        border:1px solid #e2e8f0;
+                                        border-radius:12px;
+                                    ">
+
+                                    <tr>
+                                        <td colspan="2" style="
+                                            padding:20px;
+                                            font-size:12px;
+                                            font-weight:bold;
+                                            letter-spacing:1.5px;
+                                            color:#64748b;
+                                        ">
+                                            ${type ? "TRANSACTION" : "LOGIN"} DETAILS
+                                        </td>
+                                    </tr>
+
+                                    ${detailsRows}
+
+                                    <tr>
+                                        <td style="
+                                            padding:12px 20px 20px;
+                                            font-size:14px;
+                                            color:#64748b;
+                                        ">
+                                            ${type ? "Transaction" : "Login"} Status
+                                        </td>
+
+                                        <td align="right" style="
+                                            padding:12px 20px 20px;
+                                        ">
+                                            <span style="
+                                                background-color:#d1fae5;
+                                                color:#047857;
+                                                padding:6px 12px;
+                                                font-size:12px;
+                                                font-weight:bold;
+                                                border-radius:20px;
+                                            ">
+                                                &#9679; ${type ? "COMPLETED" : "Successful"}
+                                            </span>
+                                        </td>
+                                    </tr>
+
+                                </table>
+
+                                <!-- Recognised login -->
+
+                                <p style="
+                                    margin-top:26px;
+                                    font-size:15px;
+                                    line-height:25px;
+                                    color:#475569;
+                                ">
+                                    <strong style="color:#0f172a;">
+                                        Was this you?
+                                    </strong>
+                                    <br>
+                                    If you recognise this activity,
+                                    no further action is required.
+                                </p>
+
+                                <!-- Security Alert -->
+
+                                <div style="
+                                    margin-top:24px;
+                                    padding:18px;
+                                    background-color:#fef2f2;
+                                    border-left:4px solid #ef4444;
+                                    border-radius:6px;
+                                ">
+
+                                    <p style="
+                                        margin:0 0 8px;
+                                        font-size:14px;
+                                        font-weight:bold;
+                                        color:#991b1b;
+                                    ">
+                                        Don't recognise this ${type ? "transaction" : "login"}?
+                                    </p>
+
+                                    <p style="
+                                        margin:0;
+                                        font-size:13px;
+                                        color:#991b1b;
+                                        line-height:22px;
+                                    ">
+                                        If you did not initiate this ${type ? "transaction" : "login"},
+                                        change your password immediately
+                                        and review your account activity.
+                                    </p>
+
+                                </div>
+
+    `);
+}
+
+export function verificationTemplate(otp) {
+    return emailLayout("Vaultora | Verify your email", "Your verification code expires in 5 minutes.", `
+        <h2 style="margin:0 0 12px;text-align:center;font-size:25px;color:#0f172a;">
+            Verify your email
+        </h2>
+        <p style="margin:0 0 24px;text-align:center;color:#475569;font-size:15px;line-height:24px;">
+            Enter this code on the Vaultora registration page to finish creating your profile.
+        </p>
+        <div style="background:#f0fdf9;border:1px solid #a7f3d0;border-radius:12px;padding:24px 8px;text-align:center;">
+            <p style="margin:0 0 12px;font-size:12px;letter-spacing:1.5px;font-weight:bold;color:#047857;">VERIFICATION CODE</p>
+            <div dir="ltr" style="font-size:32px;letter-spacing:5px;font-weight:bold;color:#0f172a;">${escapeHtml(otp)}</div>
+            <p style="margin:12px 0 0;color:#475569;font-size:14px;">Valid for <strong>5 minutes</strong></p>
+        </div>
+        <p style="margin:22px 0 0;font-size:14px;color:#475569;line-height:22px;">
+            If you didn’t request this code, you can ignore this email.
+        </p>
+    `);
+}
+
+function emailLayout(title, preview, content) {
     return `
     <!DOCTYPE html>
     <html lang="en">
@@ -51,7 +240,7 @@ const loginAlertTemplate = (name, email, details) => {
         <meta charset="UTF-8">
         <meta name="viewport"
               content="width=device-width, initial-scale=1.0">
-        <title>Vaultora Login Notification</title>
+        <title>${title}</title>
     </head>
 
     <body style="
@@ -62,7 +251,7 @@ const loginAlertTemplate = (name, email, details) => {
     ">
 
         <div style="display:none;max-height:0;overflow:hidden;">
-            A successful login was detected on your Vaultora account.
+            ${preview}
         </div>
 
         <table role="presentation" width="100%"
@@ -127,163 +316,7 @@ const loginAlertTemplate = (name, email, details) => {
                         <tr>
                             <td style="padding:36px 30px 15px;">
 
-                                <div style="
-                                    text-align:center;
-                                    margin-bottom:24px;
-                                ">
-
-                                    <span style="
-                                        display:inline-block;
-                                        width:64px;
-                                        height:64px;
-                                        line-height:64px;
-                                        border-radius:50%;
-                                        background-color:#d1fae5;
-                                        color:#059669;
-                                        font-size:32px;
-                                        font-weight:bold;
-                                    ">
-                                        &#10003;
-                                    </span>
-
-                                </div>
-
-                                <h2 style="
-                                    margin:0 0 12px;
-                                    text-align:center;
-                                    font-size:25px;
-                                    color:#0f172a;
-                                ">
-                                    Login Successful
-                                </h2>
-
-                                <p style="
-                                    margin:0 0 30px;
-                                    text-align:center;
-                                    color:#64748b;
-                                    font-size:15px;
-                                    line-height:24px;
-                                ">
-                                    Your Vaultora account has been accessed.
-                                </p>
-
-                                <p style="
-                                    font-size:16px;
-                                    color:#1e293b;
-                                    line-height:26px;
-                                ">
-                                    Hello <strong>${safeName}</strong>,
-                                </p>
-
-                                <p style="
-                                    font-size:15px;
-                                    line-height:26px;
-                                    color:#475569;
-                                ">
-                                    We detected a successful login to your
-                                    Vaultora account. For your security,
-                                    please review the login details below.
-                                </p>
-
-                                <!-- Login Details -->
-
-                                <table role="presentation" width="100%"
-                                    cellpadding="0" cellspacing="0"
-                                    style="
-                                        margin-top:25px;
-                                        background-color:#f8fafc;
-                                        border:1px solid #e2e8f0;
-                                        border-radius:12px;
-                                    ">
-
-                                    <tr>
-                                        <td colspan="2" style="
-                                            padding:20px;
-                                            font-size:12px;
-                                            font-weight:bold;
-                                            letter-spacing:1.5px;
-                                            color:#64748b;
-                                        ">
-                                            LOGIN DETAILS
-                                        </td>
-                                    </tr>
-
-                                    ${detailsRows}
-
-                                    <tr>
-                                        <td style="
-                                            padding:12px 20px 20px;
-                                            font-size:14px;
-                                            color:#64748b;
-                                        ">
-                                            Login Status
-                                        </td>
-
-                                        <td align="right" style="
-                                            padding:12px 20px 20px;
-                                        ">
-                                            <span style="
-                                                background-color:#d1fae5;
-                                                color:#047857;
-                                                padding:6px 12px;
-                                                font-size:12px;
-                                                font-weight:bold;
-                                                border-radius:20px;
-                                            ">
-                                                &#9679; Successful
-                                            </span>
-                                        </td>
-                                    </tr>
-
-                                </table>
-
-                                <!-- Recognised login -->
-
-                                <p style="
-                                    margin-top:26px;
-                                    font-size:15px;
-                                    line-height:25px;
-                                    color:#475569;
-                                ">
-                                    <strong style="color:#0f172a;">
-                                        Was this you?
-                                    </strong>
-                                    <br>
-                                    If you recognise this activity,
-                                    no further action is required.
-                                </p>
-
-                                <!-- Security Alert -->
-
-                                <div style="
-                                    margin-top:24px;
-                                    padding:18px;
-                                    background-color:#fef2f2;
-                                    border-left:4px solid #ef4444;
-                                    border-radius:6px;
-                                ">
-
-                                    <p style="
-                                        margin:0 0 8px;
-                                        font-size:14px;
-                                        font-weight:bold;
-                                        color:#991b1b;
-                                    ">
-                                        Don't recognise this login?
-                                    </p>
-
-                                    <p style="
-                                        margin:0;
-                                        font-size:13px;
-                                        color:#991b1b;
-                                        line-height:22px;
-                                    ">
-                                        If you did not initiate this login,
-                                        change your password immediately
-                                        and review your account activity.
-                                    </p>
-
-                                </div>
+                                ${content}
 
                                 <!-- Security Reminder -->
 
