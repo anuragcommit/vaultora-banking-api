@@ -1,7 +1,7 @@
 import { verificationTemplate } from "../templates/loginAlert.template.js";
 import { User } from '../models/users.model.js'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
-import { RegistrationOtp } from '../models/registrationOtp.model.js';
+import { RegistrationOtp } from '../models/otp.model.js';
 import jwt from 'jsonwebtoken';
 import { asyncHandler } from '../utils/asynchandler.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -9,6 +9,7 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 import { sendEmail, sendRegistrationEmail } from '../services/email.service.js';
 import { getLoginDetails } from '../utils/getLoginDetails.js';
 import { sendLoginEmail } from '../services/email.service.js';
+import { OTP } from "../models/otp.model.js";
 
 
 function normalizeEmail(value) {
@@ -18,31 +19,42 @@ function normalizeEmail(value) {
     return email;
 }
 
-function digest(email, otp) {
+function digest(email, otp, purpose) {
+
     if (!process.env.OTP_SECRET) {
-        console.error("OTP_SECRET is missing. Check backend/.env and restart the server.");
-        throw new ApiError(503, "Verification unavailable");
+        throw new ApiError(
+            503,
+            "Verification unavailable"
+        );
     }
-    return createHmac("sha256", process.env.OTP_SECRET).update(email + ":" + otp).digest();
+
+    return createHmac("sha256", process.env.OTP_SECRET)
+        .update(JSON.stringify([email, purpose, otp]))
+        .digest();
 }
+
 
 export const sendOtp = asyncHandler(async (req, res) => {
     const email = normalizeEmail(req.body?.email);
     if (await User.exists({ email })) throw new ApiError(409, "Email is already registered");
 
     const otp = randomInt(100000, 1000000).toString();
-    const hash = digest(email, otp);
+    const hash = digest(email, otp, "REGISTRATION");
     const now = Date.now();
     try {
-        await RegistrationOtp.updateOne(
-            { _id: email, resendAt: { $lte: new Date(now) } },
+        await OTP.updateOne(
+            {
+                email,
+                purpose: "REGISTRATION",
+                resendAt: { $lte: new Date(now) }
+            },
             {
                 $set: {
                     digest: hash, attempts: 0, resendAt: new Date(now + 60000),
                     expiresAt: new Date(now + 300000)
                 }
             },
-            { upsert: true }
+            { upsert: true, runValidators: true }
         );
     } catch (err) {
         if (err.code !== 11000) throw err;
@@ -53,7 +65,11 @@ export const sendOtp = asyncHandler(async (req, res) => {
             "Your Vaultora verification code is " + otp + ". It expires in 5 minutes. Never share this code.",
             verificationTemplate(otp));
     } catch {
-        await RegistrationOtp.deleteOne({ _id: email, digest: hash });
+        await OTP.deleteOne({
+            email,
+            purpose: "REGISTRATION",
+            digest: hash
+        });
         throw new ApiError(503, "Verification email failed");
     }
     return res.json(new ApiResponse(200, { resendAfter: 60 }, "Verification code sent"));
@@ -73,22 +89,30 @@ const registerUser = asyncHandler(async (req, res) => {
     }
 
     const normalizedEmail = normalizeEmail(email);
-    const normalizedName = name.toLowerCase().trim();
+    const normalizedName = name.trim();
 
     if (typeof otp !== "string" || !/^\d{6}$/.test(otp))
         throw new ApiError(400, "Six-digit verification code required");
 
-    const hash = digest(normalizedEmail, otp);
+    const hash = digest(normalizedEmail, otp, "REGISTRATION");
+
     const user = await User.db.transaction(async session => {
-        const code = await RegistrationOtp.findOneAndUpdate(
-            { _id: normalizedEmail, expiresAt: { $gt: new Date() }, attempts: { $lt: 5 } },
+        const code = await OTP.findOneAndUpdate(
+            {
+                email: normalizedEmail,
+                purpose: "REGISTRATION",
+                expiresAt: { $gt: new Date() },
+                attempts: { $lt: 5 }
+            },
             { $inc: { attempts: 1 } }, { session }
-        );
+        ).select("+digest");
+
         // Return normally on mismatch so the increment commits.
         if (!code || !timingSafeEqual(code.digest, hash)) return null;
-        await RegistrationOtp.deleteOne({ _id: normalizedEmail }, { session });
+        await OTP.deleteOne({ _id: code._id }, { session });
         return new User({ name: normalizedName, email: normalizedEmail, password }).save({ session });
     });
+
     if (!user) throw new ApiError(422, "Invalid or expired code");
 
     sendRegistrationEmail(user.name, user.email)
@@ -308,19 +332,269 @@ const updatePassword = asyncHandler(async (req, res) => {
 });
 
 
+const sendPasswordResetOTP = async (email) => {
+
+    const otp = randomInt(100000, 1000000).toString();
+
+    const hash = digest(
+        email,
+        otp,
+        "PASSWORD_RESET"
+    );
+
+    const now = Date.now();
+
+    try {
+
+        await OTP.updateOne(
+            {
+                 email,
+                 purpose: "PASSWORD_RESET",
+                resendAt: {$lte: new Date(now)}
+            },
+            {
+                $set: {
+                    digest: hash,
+                    attempts: 0,
+                    resendAt: new Date(now + 60000),
+                    expiresAt: new Date(now + 300000)
+                }
+            },
+            {
+                upsert: true,
+                runValidators: true
+            }
+        );
+
+    } catch (error) {
+
+        if (error.code === 11000) {
+            return;
+        }
+
+        throw error;
+    }
+
+    try {
+
+        await sendEmail(
+            email,
+            "Vaultora | Password Reset Verification",
+            `Your Vaultora password reset code is ${otp}.
+            This code expires in 5 minutes.
+            Never share this code with anyone.`,
+            verificationTemplate(otp)
+        );
+
+    } catch (error) {
+
+        await PasswordResetOtp.deleteOne({
+            _id: email,
+            digest: hash
+        });
+
+        throw new ApiError(
+            503,
+            "Unable to send password reset email"
+        );
+    }
+};
+
+
 const forgotPassword = asyncHandler(async (req, res) => {
+
     const { email } = req.body || {};
-    if (!email || !normalizeEmail(email)) {
+
+    if (typeof email !== "string" || !email.trim()) {
+        throw new ApiError(400, "Email is required");
+    }
+
+    const normalizedEmail = normalizeEmail(email);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
         throw new ApiError(400, "Valid email is required");
     }
 
-    const user = await User.findOne({ email });
-    if (!user) {
-        throw new ApiError(404, "User does not exist");
+    const user = await User.exists({
+        email: normalizedEmail
+    });
+
+    if (user) {
+
+        sendPasswordResetOTP(normalizedEmail)
+            .catch(() => {
+                console.error("Password reset OTP delivery failed");
+            });
+
     }
-})
+
+    return res.status(200).json(
+        new ApiResponse(
+            200,
+            {},
+            "If an account exists, a verification code will be sent."
+        )
+    );
+});
 
 
+const resetPassword = asyncHandler(async (req, res) => {
+
+    const {
+        email,
+        otp,
+        newPassword,
+        confirmPassword
+    } = req.body || {};
+
+
+    // 1. Validate required fields
+    if (
+        typeof email !== "string" ||
+        !email.trim() ||
+        typeof newPassword !== "string" ||
+        typeof confirmPassword !== "string" ||
+        !newPassword ||
+        !confirmPassword
+    ) {
+        throw new ApiError(
+            400,
+            "Email and password fields are required"
+        );
+    }
+
+
+    // 2. Validate OTP format
+    if (
+        typeof otp !== "string" ||
+        !/^\d{6}$/.test(otp)
+    ) {
+        throw new ApiError(
+            400,
+            "Six-digit verification code required"
+        );
+    }
+
+
+    // 3. Check password confirmation
+    if (newPassword !== confirmPassword) {
+        throw new ApiError(
+            400,
+            "Passwords do not match"
+        );
+    }
+
+
+    // 4. Validate password length
+    if (newPassword.length < 6) {
+        throw new ApiError(
+            400,
+            "Password must be at least 6 characters"
+        );
+    }
+
+
+    // 5. Normalize email
+    const normalizedEmail = normalizeEmail(email);
+
+
+    // 6. Generate digest from submitted OTP
+    const hash = digest(
+        normalizedEmail,
+        otp,
+        "PASSWORD_RESET"
+    );
+
+
+    // 7. Start database transaction
+    const user = await User.db.transaction(async session => {
+
+
+        // 8. Find valid OTP and increment attempts
+        const code = await PasswordResetOtp.findOneAndUpdate(
+            {
+                _id: normalizedEmail,
+                expiresAt: {
+                    $gt: new Date()
+                },
+                attempts: {
+                    $lt: 5
+                }
+            },
+            {
+                $inc: {
+                    attempts: 1
+                }
+            },
+            { session }
+        );
+
+
+        // 9. Verify OTP
+        if (!code || !timingSafeEqual(code.digest, hash)) {
+            return null;
+        }
+
+
+        // 10. Find user
+        const existingUser = await User.findOne({
+            email: normalizedEmail
+        }).session(session);
+
+
+        if (!existingUser) {
+            return null;
+        }
+
+
+        // 11. Consume OTP
+        await PasswordResetOtp.deleteOne(
+            {
+                _id: normalizedEmail
+            },
+            { session }
+        );
+
+
+        // 12. Update password
+        existingUser.password = newPassword;
+
+
+        // 13. Save user
+        await existingUser.save({ session });
+
+
+        return existingUser;
+    });
+
+
+    // 14. Handle unsuccessful verification
+    if (!user) {
+        throw new ApiError(
+            422,
+            "Invalid or expired verification code"
+        );
+    }
+
+    const options = {
+        httpOnly: true,
+        secure: false,
+        sameSite: "strict"
+    }
+
+
+    // 15. Clear current authentication cookie
+    return res
+        .status(200)
+        .clearCookie("token", options)
+        .json(
+            new ApiResponse(
+                200,
+                {},
+                "Password reset successfully. Please login again"
+            )
+        );
+});
 
 export {
     registerUser,
@@ -328,5 +602,7 @@ export {
     getCurrentUser,
     logoutUser,
     updateProfile,
-    updatePassword
+    updatePassword.
+    forgotPassword,
+    resetPassword,
 }
