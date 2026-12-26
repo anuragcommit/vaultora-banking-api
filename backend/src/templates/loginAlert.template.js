@@ -436,4 +436,4 @@ function emailLayout(title, preview, content) {
     `;
 };
 
-export { loginAlertTemplate };
+export { loginAlertTemplate, emailLayout, escapeHtml };

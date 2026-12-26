@@ -6,8 +6,8 @@ const client = axios.create({
   withCredentials: true,
   timeout: 15000,
 });
-async function post(path, body) {
-  const { data } = await client.post(path, body);
+async function post(path, body, method = "post") {
+  const { data } = await client.request({ url: path, method, data: body });
   if (!data?.success || !data.data) throw new Error("Unexpected response");
   return data;
 }
@@ -15,10 +15,14 @@ export const sendOtp = (email) => post("/users/send-otp", { email });
 export const register = (body) => post("/users/register", body);
 export const currentUser = () => post("/users/current-user", {});
 export const login = (body) => post("/users/login", body);
-async function authenticated(path, body = {}) {
+async function authenticated(path, body = {}, method = "post") {
   const user = useSession.getState().user;
   try {
-    const result = await post(path, body);
+    const result = await post(
+      path,
+      method === "get" ? undefined : body,
+      method,
+    );
     if (useSession.getState().user?.userId !== user?.userId)
       throw new Error("Session changed");
     return result;
@@ -47,8 +51,19 @@ export const transfer = (body, funding) =>
     funding ? "/transactions/system/initial-funds" : "/transactions",
     body,
   );
-export const createAccount = () =>
-  authenticated("/accounts/create-account", {});
+export const getUserAccounts = () =>
+  authenticated("/accounts", undefined, "get");
+export const getAccountBalance = (id) =>
+  authenticated(
+    "/accounts/" + encodeURIComponent(id) + "/balance",
+    undefined,
+    "get",
+  );
+export const eligibility = () => authenticated("/accounts/eligibility");
+export const openingCode = (details) =>
+  authenticated("/accounts/send-otp", details);
+export const createAccount = (otp) =>
+  authenticated("/accounts/create-account", { otp });
 export function errorText(error, creating = false) {
   const status = error.response?.status;
   const message = error.response?.data?.message;
@@ -76,6 +91,6 @@ export function errorText(error, creating = false) {
     }[status] ||
     (status
       ? "Service unavailable. Please try again later."
-      : "Could not connect to Vaultura. Please try again.")
+      : "Could not connect to Vaultora. Please try again.")
   );
 }

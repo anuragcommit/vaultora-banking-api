@@ -1,3 +1,5 @@
+import { accountOpeningOtpTemplate } from "../templates/accountOpeningOtp.template.js";
+import { accountCreatedTemplate } from "../templates/accountCreated.template.js";
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
 import { welcomeTemplate } from "../templates/welcome.template.js"
@@ -13,7 +15,7 @@ const transporter = nodemailer.createTransport({
 });
 
 
-export const sendEmail = async (to, subject, text, html) => {
+const sendEmail = async (to, subject, text, html) => {
     
     const info = await transporter.sendMail({
         from: `"Vaultora" <${process.env.EMAIL_USER}>`,
@@ -83,6 +85,16 @@ Team Vaultora`;
 
 
 
+
+export async function sendAccountOpeningEmail(email, accountType, otp) {
+    const { subject, text, html } = accountOpeningOtpTemplate(accountType, otp);
+    return sendEmail(email, subject, text, html);
+}
+
+export async function sendAccountCreatedEmail(email, account) {
+    const { subject, text, html } = accountCreatedTemplate(account);
+    return sendEmail(email, subject, text, html);
+}
 
 export { 
     sendRegistrationEmail,

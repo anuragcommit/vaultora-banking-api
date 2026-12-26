@@ -1,4 +1,4 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useMatch } from "react-router-dom";
 import {
   ArrowRight,
   ShieldCheck,
@@ -8,10 +8,15 @@ import {
   User,
   LockKeyhole,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
-import { Brand, Toggle, Notice } from "./ui";
-import Art from "./Art";
+import { Brand, Toggle, Footer } from "./ui";
+import "./access.css";
+import { Constellation } from "./Landing";
+import { lazy, Suspense } from "react";
+const Vaulty = lazy(() =>
+  import("./Vaulty").catch(() => ({ default: () => null })),
+);
 import { login, register, sendOtp, errorText } from "./api";
 import { useSession } from "./store";
 export function Field({
@@ -20,6 +25,7 @@ export function Field({
   type = "text",
   icon: Icon,
   autoComplete,
+  onVisibility,
   ...props
 }) {
   const [visible, set] = useState(false);
@@ -42,7 +48,10 @@ export function Field({
             className="icon"
             type="button"
             aria-label={(visible ? "Hide " : "Show ") + label}
-            onClick={() => set(!visible)}
+            onClick={() => {
+              set(!visible);
+              onVisibility?.(!visible);
+            }}
           >
             {visible ? <EyeOff /> : <Eye />}
           </button>
@@ -51,7 +60,74 @@ export function Field({
     </div>
   );
 }
-export default function Auth({ signup = false }) {
+export default function Auth() {
+  const commands = useRef(null);
+  const signup = !!useMatch("/register");
+  const [shown, show] = useState(signup),
+    [mood, react] = useState("idle"),
+    [moving, move] = useState(false);
+  useEffect(() => {
+    if (shown === signup) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    move(!reduced);
+    const id = setTimeout(
+      () => {
+        show(signup);
+        react("idle");
+      },
+      reduced ? 0 : 220,
+    );
+    return () => clearTimeout(id);
+  }, [signup, shown]);
+  useEffect(() => {
+    const id = setTimeout(() => move(false), 600);
+    return () => clearTimeout(id);
+  }, [signup]);
+  return (
+    <div className={"public auth-page access" + (signup ? " joining" : "")}>
+      <header>
+        <Brand />
+        <Toggle />
+      </header>
+      <section className="auth">
+        <div className="access-brand">
+          <div className="signature" aria-hidden="true">
+            <Constellation />
+          </div>
+          <h2 className={shown !== signup ? "leaving" : ""} key={shown}>
+            {shown ? "Every ambition" : "Back to where"}
+            <br />
+            {shown ? "starts somewhere." : "your money moves."}
+          </h2>
+        </div>
+        <div className="form-side" inert={moving || shown !== signup}>
+          <div className="form-frame">
+            <Suspense fallback={null}>
+              <Vaulty commands={commands} mood={mood} signup={shown} />
+            </Suspense>
+            <Credentials
+              commands={commands}
+              key={shown}
+              signup={shown}
+              react={react}
+              leaving={shown !== signup}
+            />
+          </div>
+        </div>
+      </section>
+      <Footer />
+    </div>
+  );
+}
+function Credentials({ signup, react, leaving, commands }) {
+  const attempts = useRef(0);
+  const revision = useRef(0);
+  useEffect(
+    () => () => {
+      revision.current++;
+    },
+    [],
+  );
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const navigate = useNavigate(),
@@ -70,9 +146,11 @@ export default function Auth({ signup = false }) {
     try {
       const result = await sendOtp(email);
       setSentTo(email);
+      react("otp");
       setSeconds(result.data.resendAfter);
       toast.success(result.message);
     } catch (err) {
+      react("error");
       setError(errorText(err));
     } finally {
       setBusy(false);
@@ -92,129 +170,174 @@ export default function Auth({ signup = false }) {
       return requestCode(credentials.email);
     setBusy(true);
     setError("");
+    const submitted = revision.current;
     try {
       const result = signup
         ? await register({ ...credentials, otp, name: name.trim() })
         : await login(credentials);
+      attempts.current = 0;
       if (!signup) signIn(result.data);
       toast.success(result.message);
-      navigate(signup ? "/login" : "/dashboard", { replace: true });
+      navigate(signup ? "/login" : "/accounts", { replace: true });
     } catch (err) {
+      if (
+        !signup &&
+        submitted === revision.current &&
+        err.response?.status === 401 &&
+        err.response.data?.message === "Invalid credentials"
+      ) {
+        attempts.current++;
+        commands.current?.(attempts.current);
+      } else react("error");
       setError(errorText(err));
     } finally {
       setBusy(false);
     }
   }
   return (
-    <div className="public auth-page">
-      <header>
-        <Brand />
-        <Toggle />
-      </header>
-      <section className="auth">
-        <div className="hidden lg:block">
-          <Art />
+    <form
+      className={leaving ? "grid leaving" : "grid"}
+      onFocus={(e) => {
+        if (e.target.tagName === "INPUT")
+          react(
+            e.target.type === "password"
+              ? "cover"
+              : e.target.name === "email"
+                ? "email"
+                : e.target.name === "otp"
+                  ? "otp"
+                  : e.target.autocomplete?.includes("password")
+                    ? "away"
+                    : "idle",
+          );
+      }}
+      onBlur={() => react(sentTo ? "otp" : "idle")}
+      onInvalid={() => react("error")}
+      onSubmit={submit}
+      onChange={(e) => {
+        if (e.target.name === "email") {
+          revision.current++;
+          attempts.current = 0;
+          commands.current?.(0);
+          setSentTo("");
+        }
+      }}
+    >
+      <h2>{signup ? "Create your profile" : "Welcome back"}</h2>
+      <p>
+        {signup
+          ? "Start your Vaultora journey."
+          : "Sign in to continue to Vaultora."}
+      </p>
+      {signup && (
+        <div className="access-step" aria-live="polite">
+          {sentTo
+            ? "Step 2 of 2 · Verify email"
+            : "Step 1 of 2 · Profile details"}
         </div>
-        <form
-          className="panel grid gap-4"
-          onSubmit={submit}
-          onChange={(e) => {
-            if (e.target.name === "email") setSentTo("");
-          }}
-        >
-          <h2>{signup ? "Create your profile" : "Welcome back"}</h2>
-          <p>
-            {signup
-              ? "Register to start using Vaultura."
-              : "Sign in to your Vaultura dashboard."}
-          </p>
-          {signup && (
-            <Field
-              name="name"
-              label="Full name"
-              icon={User}
-              autoComplete="name"
-            />
-          )}
+      )}
+      <fieldset hidden={!!sentTo}>
+        {signup && (
           <Field
-            name="email"
-            label="Email address"
-            type="email"
-            icon={Mail}
-            autoComplete="email"
+            name="name"
+            label="Full name"
+            icon={User}
+            autoComplete="name"
           />
+        )}
+        <Field
+          name="email"
+          label="Email address"
+          type="email"
+          icon={Mail}
+          autoComplete="email"
+        />
+        <Field
+          name="password"
+          label={signup ? "Password (6+ characters)" : "Password"}
+          type="password"
+          onVisibility={(visible) => react(visible ? "away" : "cover")}
+          icon={LockKeyhole}
+          autoComplete={signup ? "new-password" : "current-password"}
+        />
+        {signup && (
           <Field
-            name="password"
-            label={signup ? "Password (6+ characters)" : "Password"}
+            name="confirm"
+            label="Confirm password"
             type="password"
+            onVisibility={(visible) => react(visible ? "away" : "cover")}
             icon={LockKeyhole}
-            autoComplete={signup ? "new-password" : "current-password"}
+            autoComplete="new-password"
           />
-          {signup && (
-            <Field
-              name="confirm"
-              label="Confirm password"
-              type="password"
-              icon={LockKeyhole}
-              autoComplete="new-password"
-            />
-          )}
-          {signup && sentTo && (
-            <div>
-              <div className="flex justify-between">
-                <label htmlFor="otp">Email code (5 min)</label>
-                <button
-                  type="button"
-                  className="accent text-sm"
-                  disabled={busy || seconds > 0}
-                  onClick={() => requestCode(sentTo)}
-                >
-                  {seconds ? "Resend in " + seconds + "s" : "Resend code"}
-                </button>
-              </div>
-              <div className="field">
-                <ShieldCheck />
-                <input
-                  id="otp"
-                  name="otp"
-                  required
-                  autoFocus
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  placeholder="6-digit code"
-                />
-              </div>
-            </div>
-          )}
-          {!signup && (
-            <Link to="/forgot-password" className="accent justify-self-end">
-              Forgot password?
-            </Link>
-          )}
-          {error && <div role="alert">{error}</div>}
-          <button className="btn" disabled={busy}>
-            {busy
-              ? "Please wait…"
-              : signup
-                ? sentTo
-                  ? "Register"
-                  : "Send OTP"
-                : "Sign in"}
-            <ArrowRight />
-          </button>
-          <p className="text-center">
-            {signup ? "Already registered?" : "New to Vaultura?"}{" "}
-            <Link className="accent" to={signup ? "/login" : "/register"}>
-              {signup ? "Sign in" : "Create profile"}
-            </Link>
+        )}
+      </fieldset>
+      {signup && sentTo && (
+        <div className="verify-step">
+          <p>
+            Enter the code sent to <strong>{sentTo}</strong>.{" "}
+            <button
+              className="accent"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setSentTo("");
+                setError("");
+              }}
+            >
+              Edit details
+            </button>
           </p>
-        </form>
-      </section>
-      <footer>
-        <Notice />
-      </footer>
-    </div>
+          <div className="flex justify-between">
+            <label htmlFor="otp">Email code (5 min)</label>
+            <button
+              type="button"
+              className="accent text-sm"
+              disabled={busy || seconds > 0}
+              onClick={() => requestCode(sentTo)}
+            >
+              {seconds ? "Resend in " + seconds + "s" : "Resend code"}
+            </button>
+          </div>
+          <div className="field">
+            <ShieldCheck />
+            <input
+              id="otp"
+              name="otp"
+              required
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              onInput={(e) => {
+                e.target.value = e.target.value.replace(/\D/g, "").slice(0, 6);
+              }}
+              placeholder="6-digit code"
+            />
+          </div>
+        </div>
+      )}
+      {!signup && (
+        <Link to="/forgot-password" className="accent justify-self-end">
+          Forgot password?
+        </Link>
+      )}
+      {error && <div role="alert">{error}</div>}
+      <button className="btn" disabled={busy}>
+        {busy
+          ? "Please wait…"
+          : signup
+            ? sentTo
+              ? "Create profile"
+              : "Send OTP"
+            : "Sign in"}
+        <ArrowRight />
+      </button>
+      <p className="text-center">
+        {signup ? "Already registered?" : "New to Vaultora?"}{" "}
+        <Link className="accent" to={signup ? "/login" : "/register"}>
+          {signup ? "Sign in" : "Create profile"}
+        </Link>
+      </p>
+    </form>
   );
 }

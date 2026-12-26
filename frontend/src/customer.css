@@ -1,0 +1,249 @@
+.theme-choice,
+.preference select,
+.flow-dates input {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 8px;
+  font: inherit;
+}
+.theme-choice {
+  font-size: 13px;
+  text-transform: capitalize;
+}
+.session-flow {
+  font-size: 13px;
+}
+.flow-filters,
+.flow-options,
+.flow-dates,
+.flow-values {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.flow-filters,
+.flow-dates,
+.flow-values {
+  justify-content: space-between;
+  margin-block: 10px;
+}
+.flow-options {
+  background: var(--bg);
+  padding: 3px;
+  border-radius: 10px;
+  gap: 1px;
+}
+.flow-options button {
+  padding: 5px 7px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.flow-options button[aria-pressed="true"] {
+  background: var(--button);
+  color: var(--on);
+}
+.flow-values {
+  color: var(--muted);
+  font-size: 12px;
+}
+.flow-values strong {
+  display: block;
+  font-size: 15px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.flow-values div:first-child strong {
+  color: var(--accent);
+}
+.flow-values div:nth-child(2) strong {
+  color: #b42339;
+}
+.dark .flow-values div:nth-child(2) strong {
+  color: #ff919e;
+}
+.flow-dates label {
+  flex: 1;
+  min-width: 125px;
+}
+.flow-dates input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.cash-bars {
+  height: 76px;
+  display: flex;
+  border-block: 1px solid var(--border);
+  background: linear-gradient(
+    transparent 49%,
+    var(--border) 50%,
+    transparent 51%
+  );
+}
+.cash-bars button {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: end;
+  gap: 1px;
+  height: 100%;
+  min-width: 0;
+}
+.cash-bars button:is(:hover, :focus-visible) {
+  background: var(--tint);
+}
+.cash-bars span {
+  width: 40%;
+  max-width: 23px;
+  background: #05845f;
+  border-radius: 4px 4px 0 0;
+}
+.cash-bars span[data-type="Debit"] {
+  background: #d33950;
+}
+.dark .cash-bars span {
+  background: #34d399;
+}
+.dark .cash-bars span[data-type="Debit"] {
+  background: #ff8193;
+}
+.flow-none {
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.customer-profile,
+.pref-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.customer-profile .stack {
+  min-width: 0;
+  align-content: start;
+}
+.customer-profile dl {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 12px;
+  font-size: 14px;
+}
+.customer-profile dt,
+.pref-body p,
+.soon,
+.preference small {
+  color: var(--muted);
+}
+.customer-profile dd {
+  text-align: right;
+  font-weight: 550;
+}
+.profile-progress progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+.soon,
+.preferences button:disabled {
+  cursor: not-allowed;
+  font-size: 14px;
+  opacity: 1;
+}
+.preferences h2 {
+  margin-bottom: 16px;
+}
+.pref-grid {
+  grid-template-columns: minmax(225px, 32%) minmax(0, 1fr);
+  align-items: start;
+}
+.bank main .preferences .pref-menu {
+  padding: 9px;
+}
+.pref-menu button,
+.preference {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 13px 10px;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: left;
+}
+.pref-menu button {
+  border-radius: 10px;
+}
+.pref-menu button:is(:hover, [aria-pressed="true"]) {
+  background: var(--tint);
+  color: var(--accent);
+}
+.pref-menu svg {
+  flex-shrink: 0;
+}
+.pref-body p {
+  font-size: 14px;
+  margin: 6px 0 16px;
+}
+.preference,
+.pref-body details {
+  justify-content: space-between;
+  border-top: 1px solid var(--border);
+  padding: 15px 0;
+}
+.preference small {
+  white-space: nowrap;
+}
+.settings .preference input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+}
+.pref-body summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cash-bars,
+  .pref-body {
+    animation: enter 0.2s ease-out;
+  }
+}
+@media (max-width: 800px) {
+  .customer-profile,
+  .pref-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pref-menu {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .pref-menu button {
+    width: 50%;
+    font-size: 12px;
+    gap: 5px;
+    padding: 9px 5px;
+  }
+  .pref-menu svg {
+    width: 15px;
+  }
+}
+@media (max-width: 480px) {
+  .theme-choice {
+    width: 75px;
+    font-size: 12px;
+    padding: 6px;
+  }
+  .flow-options button {
+    padding: 6px 5px;
+  }
+  .flow-values strong {
+    font-size: 13px;
+  }
+  .flow-values {
+    font-size: 11px;
+  }
+}

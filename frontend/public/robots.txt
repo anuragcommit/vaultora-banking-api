@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /dashboard
+Disallow: /accounts
+Disallow: /profile
+Disallow: /settings
+Disallow: /transactions
+Disallow: /transfer
+Disallow: /funding

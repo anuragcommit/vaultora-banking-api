@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
@@ -8,9 +9,11 @@ import {
   Outlet,
   Navigate,
 } from "react-router-dom";
-import { Landing } from "./Landing";
+import { Landing, PublicShell } from "./Landing";
 import { lazy, Suspense, useEffect, useState } from "react";
 
+const Calculators = lazy(() => import("./Calculators"));
+const About = lazy(() => import("./About"));
 const Recovery = lazy(() =>
   import("./Security").then((m) => ({ default: m.Recovery })),
 );
@@ -31,7 +34,8 @@ import { useDark, useSession } from "./store";
 import "./styles.css";
 const titles = {
   "/": "Digital Banking",
-  "/dashboard": "Dashboard",
+  "/about": "About Us",
+  "/calculators": "Calculators",
   "/accounts": "Accounts",
   "/transactions": "Activity",
   "/settings": "Settings",
@@ -52,9 +56,13 @@ function Loading() {
 }
 
 let pending;
-function Protected() {
+function Protected({ publicPage = false }) {
   const user = useSession((s) => s.user);
-  const [state, setState] = useState(user ? "checked" : "loading");
+  const [state, setState] = useState(
+    user || (publicPage && !localStorage.getItem("vaultura:restore"))
+      ? "checked"
+      : "loading",
+  );
   useEffect(() => {
     if (user || state !== "loading") return;
     let active = true;
@@ -71,15 +79,19 @@ function Protected() {
         }
       },
       (err) => {
-        if (active)
+        if (active) {
+          if (err.response?.status === 401) useSession.getState().clear();
           setState(err.response?.status === 401 ? "checked" : "error");
+        }
       },
     );
     return () => {
       active = false;
     };
   }, [user, state]);
-  if (user) return <Outlet />;
+  if (user)
+    return publicPage ? <Navigate to="/accounts" replace /> : <Outlet />;
+  if (publicPage && state === "checked") return <PublicShell />;
   if (state === "checked") return <Navigate to="/login" replace />;
   if (state === "error")
     return (
@@ -100,41 +112,45 @@ function App() {
     <div className={dark ? "app dark" : "app"}>
       <title>
         {(titles[location.pathname.toLowerCase().replace(/\/$/, "") || "/"] ||
-          "Page not found") + " | Vaultura"}
+          "Page not found") + " | Vaultora"}
       </title>
-      {location.pathname !== "/" && (
-        <Suspense fallback={null}>
-          <Notifications
-            offset={96}
-            mobileOffset={{ bottom: 96, left: 16, right: 16 }}
-            duration={2200}
-            theme={dark ? "dark" : "light"}
-          />
-        </Suspense>
-      )}
+      {!["/", "/about"].includes(location.pathname) &&
+        createPortal(
+          <Suspense fallback={null}>
+            <Notifications
+              position="bottom-center"
+              style={{ zIndex: 2147483647 }}
+              offset={22}
+              mobileOffset={{ bottom: 96, left: 16, right: 16 }}
+              duration={2200}
+              theme={dark ? "dark" : "light"}
+            />
+          </Suspense>,
+          document.body,
+        )}
       <Suspense fallback={<Loading />}>
         <Routes>
-          <Route path="/" element={<Landing />} />
+          <Route element={<Protected key="public" publicPage />}>
+            <Route path="/" element={<Landing />} />
+            <Route path="/about" element={<About />} />
+          </Route>
           <Route
             path="/forgot-password"
-            element={user ? <Navigate to="/dashboard" replace /> : <Recovery />}
+            element={user ? <Navigate to="/accounts" replace /> : <Recovery />}
           />
-          {["login", "register"].map((p) => (
-            <Route
-              key={p}
-              path={p}
-              element={
-                user ? (
-                  <Navigate to="/dashboard" replace />
-                ) : (
-                  <Auth key={p} signup={p === "register"} />
-                )
-              }
-            />
-          ))}
+          <Route
+            element={user ? <Navigate to="/accounts" replace /> : <Auth />}
+          >
+            <Route path="login" />
+            <Route path="register" />
+          </Route>
           <Route element={<Protected />}>
             <Route element={<Bank />}>
-              <Route path="dashboard" element={<Accounts home />} />
+              <Route
+                path="dashboard"
+                element={<Navigate to="/accounts" replace />}
+              />
+              <Route path="calculators" element={<Calculators />} />
               <Route path="accounts" element={<Accounts />} />
               <Route path="transfer" element={<Payments key="transfer" />} />
               <Route
@@ -143,7 +159,7 @@ function App() {
                   user?.systemUser === true ? (
                     <Payments key="funding" funding />
                   ) : (
-                    <Navigate to="/dashboard" replace />
+                    <Navigate to="/accounts" replace />
                   )
                 }
               />

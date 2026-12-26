@@ -1,11 +1,21 @@
+import {
+  AccountStatus,
+  canSend,
+  Refresh,
+  formatBalance,
+  refreshAccounts,
+  totals,
+} from "./Balances";
 import { Identifier, SignOut, initials } from "./Identity";
 export { Profile } from "./Identity";
-import { PasswordForm } from "./Security";
+
 import { Activity } from "./Payments";
 export { Activity };
-import { Projection, project, money } from "./Projection";
-import { useRef, useState } from "react";
+import Flow from "./CashFlow.jsx";
+import "./customer.css";
+import { useEffect, useRef } from "react";
 import {
+  useSearchParams,
   useOutletContext,
   Navigate,
   Link,
@@ -14,39 +24,42 @@ import {
 } from "react-router-dom";
 import {
   Send,
+  Clock,
+  Calculator,
   Eye,
   EyeOff,
-  Calculator,
-  PiggyBank,
-  LayoutDashboard,
+  ChevronLeft,
   ArrowLeftRight,
   Wallet,
   User,
   Settings,
-  Plus,
-  X,
 } from "lucide-react";
-import { toast } from "sonner";
-import { Brand, Toggle, Notice } from "./ui";
-import { createAccount, errorText } from "./api";
-import { useSession, useTheme } from "./store";
+
+import { Brand, Footer } from "./ui";
+import { Create, AccountCard } from "./Opening";
+import { useSession, useTheme, useDisplay } from "./store";
 const pages = [
-  ["dashboard", "Home", LayoutDashboard],
   ["accounts", "Accounts", Wallet],
   ["transactions", "Activity", ArrowLeftRight],
+  ["calculators", "Calculators", Calculator],
   ["profile", "Profile", User],
   ["settings", "Settings", Settings],
 ];
 export function Bank() {
   const user = useSession((s) => s.user);
-  const [privacy, setPrivacy] = useState(false);
+  const { privacy, setPrivacy } = useDisplay();
+  const { mode, setMode } = useTheme();
   const menu = useRef(null);
+  useEffect(() => {
+    if (user && useSession.getState().accountState === "idle")
+      refreshAccounts();
+  }, [user?.userId]);
   if (!user) return <Navigate to="/login" replace />;
   return (
     <div className="bank">
       <aside>
-        <Brand />
-        <nav>
+        <Brand to="/accounts" />
+        <nav aria-label="Banking">
           {pages.map(([path, label, Icon]) => (
             <NavLink key={path} to={"/" + path}>
               <Icon />
@@ -54,10 +67,11 @@ export function Bank() {
             </NavLink>
           ))}
         </nav>
+        <SignOut />
       </aside>
-      <div className="min-w-0">
+      <div className="bank-content min-w-0">
         <header>
-          <Brand />
+          <Brand to="/accounts" />
           <button
             className="icon"
             aria-label="Privacy mode"
@@ -67,7 +81,18 @@ export function Bank() {
           >
             {privacy ? <EyeOff /> : <Eye />}
           </button>
-          <Toggle />
+          <select
+            className="theme-choice"
+            aria-label="Theme"
+            value={mode}
+            onChange={(e) => setMode(e.target.value)}
+          >
+            {["system", "light", "dark"].map((m) => (
+              <option value={m} key={m}>
+                {m}
+              </option>
+            ))}
+          </select>
           <details
             ref={menu}
             className="profile-menu"
@@ -99,209 +124,60 @@ export function Bank() {
                   {label}
                 </Link>
               ))}
-              <SignOut menu={menu} />
             </div>
           </details>
         </header>
         <main>
           <Outlet context={privacy} />
-          <footer>
-            <Notice />
-          </footer>
         </main>
+        <Footer />
       </div>
     </div>
   );
 }
-function Create() {
-  const dialog = useRef(null),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
-  const { add } = useSession();
-  async function submit() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { data, message } = await createAccount();
-      add(data);
-      dialog.current?.close();
-      toast.success(message);
-    } catch (err) {
-      const msg = errorText(err, true);
-      setError(msg);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <>
-      <button
-        className="btn"
-        onClick={() => {
-          setError("");
-          dialog.current.showModal();
-        }}
-      >
-        <Plus />
-        New account
-      </button>
-      <dialog
-        ref={dialog}
-        className="panel"
-        aria-label="Create account"
-        onCancel={(e) => busy && e.preventDefault()}
-      >
-        <div className="flex justify-between items-center">
-          <h2>Open an account?</h2>
-          <button
-            className="icon"
-            disabled={busy}
-            aria-label="Close"
-            onClick={() => dialog.current.close()}
-          >
-            <X />
-          </button>
-        </div>
-        <p className="my-5">
-          This creates a new INR account under your profile. Each confirmation
-          opens a separate account.
-        </p>
-        {error && <div role="alert">{error}</div>}
-        <button className="btn w-full mt-4" disabled={busy} onClick={submit}>
-          {busy ? "Opening…" : "Confirm creation"}
-        </button>
-      </dialog>
-    </>
-  );
-}
-function Slider({ label, value, display, onChange, ...limits }) {
-  return (
-    <label>
-      {label}
-      <strong>{display}</strong>
-      <input
-        type="range"
-        {...limits}
-        value={value}
-        aria-label={label}
-        aria-valuetext={display}
-        onChange={(e) => onChange(e.target.valueAsNumber)}
-      />
-    </label>
-  );
-}
-
-function Planner({ sip, switchMode }) {
-  const [amount, setAmount] = useState(sip ? 5000 : 500000);
-  const [rate, setRate] = useState(sip ? 12 : 9);
-  const [months, setMonths] = useState(sip ? 120 : 60);
-  const { emi, invested, total, difference } = project(
-    amount,
-    rate,
-    months,
-    sip,
-  );
-  const title = sip ? "SIP calculator" : "EMI calculator";
-  return (
-    <section className="panel savings" aria-label={title}>
-      <div className="row">
-        <h3>
-          {sip ? <PiggyBank /> : <Calculator />} {title}
-        </h3>
-        <div className="periods">
-          {["EMI", "SIP"].map((mode) => (
-            <button
-              key={mode}
-              aria-pressed={sip === (mode === "SIP")}
-              onClick={() => switchMode(mode)}
-            >
-              {mode}
-            </button>
-          ))}
-        </div>
-      </div>
-      <Projection {...{ amount, rate, months, setMonths, sip }} compact />
-      <Slider
-        label={sip ? "Monthly investment" : "Loan amount"}
-        value={amount}
-        display={money(amount)}
-        min={sip ? 500 : 10000}
-        max={sip ? 100000 : 10000000}
-        step={sip ? 500 : 10000}
-        onChange={setAmount}
-      />
-      <Slider
-        label={sip ? "Expected annual return" : "Annual interest"}
-        value={rate}
-        display={rate + "%"}
-        min="0"
-        max="30"
-        step="0.1"
-        onChange={setRate}
-      />
-      <Slider
-        label="Duration"
-        value={months}
-        display={months + " months"}
-        min="1"
-        max="360"
-        onChange={setMonths}
-      />
-      <div className="estimate" aria-live="polite">
-        <p>{sip ? "Estimated value" : "Monthly EMI"}</p>
-        <output className="accent text-3xl font-bold">
-          {money(sip ? total : emi)}
-        </output>
-        <div>
-          {sip ? "Total invested" : "Total repayment"}
-          <b>{money(sip ? invested : total)}</b>
-        </div>
-        <div>
-          {sip ? "Estimated profit" : "Total interest"}
-          <b>{money(difference)}</b>
-        </div>
-      </div>
-      <p className="mt-3">
-        {sip
-          ? "Assumes deposits at the start of each month and monthly compounding. Returns are not guaranteed."
-          : "Assumes a fixed rate and monthly repayments. Excludes fees."}
-      </p>
-    </section>
-  );
-}
-
 function Dashboard({ accounts, user }) {
   const privacy = useOutletContext();
-  const { selected, select, receipts } = useSession();
-  const [mode, switchMode] = useState("SIP");
-  const account = accounts.find((a) => a._id === selected) ?? accounts[0];
+  const { selected, select, receipts, accountState } = useSession();
+
+  const { preferred, hideBalances, display } = useDisplay();
+  const account =
+    accounts.find((a) => a.accountId === selected) ??
+    accounts.find((a) =>
+      preferred === "Primary" ? a.isPrimary : a.accountType === preferred,
+    ) ??
+    accounts[0];
 
   return (
     <>
-      <div className="row greeting">
+      <div className="row greeting dashboard-title">
         <div>
           <p className="eyebrow">
+            Accounts ·{" "}
             {new Date().toLocaleDateString("en-IN", {
               weekday: "long",
               day: "numeric",
               month: "long",
             })}
           </p>
-          <h2>
+          <h1>
             {privacy
               ? "Account overview"
               : "Welcome back, " + user.name.split(" ")[0]}
-          </h2>
+          </h1>
         </div>
         <Create />
       </div>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid workspace">
         <div className="space-y-4 min-w-0">
-          <section className="balance">
+          <section className="balance" aria-label="Account overview">
             <div className="row">
               <span className="flex items-center gap-2">
-                <Wallet /> {account?.currency ?? "INR"} account
+                <Wallet />{" "}
+                {!privacy && account
+                  ? (display === "Type"
+                      ? account.accountType
+                      : account.nickname) || "Account"
+                  : "INR account"}
               </span>
               {account && (
                 <small className="badge" data-status={account.status}>
@@ -309,144 +185,185 @@ function Dashboard({ accounts, user }) {
                 </small>
               )}
             </div>
-            <p>Available balance</p>
-            <h3>{privacy ? "••••••" : "Unavailable"}</h3>
+            <div className="row balance-heading">
+              <span>
+                {account
+                  ? (account.accountType || "Account") +
+                    " · " +
+                    account.currency +
+                    (account.isPrimary ? " · Primary" : "")
+                  : "Your accounts"}
+              </span>
+              <Refresh />
+            </div>
+            {account && (
+              <>
+                <h3>
+                  {privacy || hideBalances ? "••••••" : formatBalance(account)}
+                </h3>
+                {accounts.length > 1 && (
+                  <small>
+                    All accounts ·{" "}
+                    {privacy || hideBalances ? "••••••" : totals(accounts)}
+                  </small>
+                )}
+              </>
+            )}
+            <AccountStatus />
             {account ? (
               <>
                 {accounts.length > 1 && (
                   <select
                     aria-label="Select account"
-                    value={account._id}
+                    value={account.accountId}
                     onChange={(e) => select(e.target.value)}
                   >
                     {accounts.map((a, i) => (
-                      <option key={a._id} value={a._id}>
+                      <option key={a.accountId} value={a.accountId}>
                         {privacy
                           ? "Account " + (i + 1)
-                          : "•••• " + a._id.slice(-4)}
+                          : ((display === "Type"
+                              ? a.accountType
+                              : a.nickname) || "Account " + (i + 1)) +
+                            (typeof a.accountNumber === "string" &&
+                            a.accountNumber
+                              ? " · •••• " + a.accountNumber.slice(-4)
+                              : " · Number unavailable")}
                       </option>
                     ))}
                   </select>
                 )}
-                <Identifier key={account._id} id={account._id} />
+                <Identifier
+                  key={account.accountId}
+                  id={account.accountNumber}
+                />
               </>
             ) : (
-              <small>No accounts opened this session.</small>
+              accountState === "ready" && (
+                <small>
+                  No open accounts.{" "}
+                  {user.systemUser ? "" : "Choose New account to get started."}
+                </small>
+              )
             )}
           </section>
           <div className="actions">
-            {[pages[1], ["transfer", "Transfer", Send], pages[2]].map(
-              ([path, label, Icon]) => (
-                <Link key={path} className="shortcut" to={"/" + path}>
-                  <Icon />
-                  {label}
-                </Link>
-              ),
-            )}
+            {[
+              ["accounts?view=details", "Details", Wallet],
+              ["transfer", "Transfer", Send],
+              pages[1],
+            ].map(([path, label, Icon]) => (
+              <Link key={path} className="shortcut" to={"/" + path}>
+                <Icon />
+                {label}
+              </Link>
+            ))}
           </div>
+        </div>
+        <div className="space-y-4 min-w-0">
+          <section className="panel session-flow">
+            <h3>Cash flow</h3>
+            <p className="text-sm">
+              Completed transfers · This session only · IST
+            </p>
+            {account ? (
+              <Flow
+                key={account.accountId}
+                account={account}
+                receipts={receipts}
+                privacy={privacy}
+              />
+            ) : (
+              <p className="mt-4">
+                Open an account to track incoming and outgoing transfers.
+              </p>
+            )}
+          </section>
           {receipts.length ? (
             <Activity recent />
           ) : (
             <section className="panel recent">
-              <h3>Recent activity</h3>
-              {accounts.slice(0, 2).map((a) => (
-                <div key={a._id} className="event">
-                  <Wallet />
-                  {a.currency} account opened{" "}
-                  {privacy ? "" : " · " + a._id.slice(-4)}
-                </div>
-              ))}
-              <p className="mt-3">No transfers submitted this session.</p>
+              <div className="row">
+                <h3>Recent activity</h3>
+                <Link className="accent text-sm" to="/transactions">
+                  View activity
+                </Link>
+              </div>
+              <div className="empty-transfer">
+                <i>
+                  <Clock />
+                </i>
+                <p>Your transfers will appear here during this session.</p>
+              </div>
             </section>
           )}
-        </div>
-        <div className="min-w-0">
-          {["SIP", "EMI"].map((m) => (
-            <div key={m} hidden={mode !== m}>
-              <Planner sip={m === "SIP"} switchMode={switchMode} />
-            </div>
-          ))}
         </div>
       </div>
     </>
   );
 }
-export function Accounts({ home = false }) {
+export function Accounts() {
+  const hiddenBalances = useDisplay((s) => s.hideBalances);
   const { accounts, user } = useSession();
-  const select = useSession((s) => s.select);
-  if (home) return <Dashboard accounts={accounts} user={user} />;
+  const { select, accountState } = useSession();
+  const privacy = useOutletContext();
+  const [params] = useSearchParams();
+  if (params.get("view") !== "details")
+    return <Dashboard accounts={accounts} user={user} />;
   return (
     <>
-      <h2>Accounts</h2>
-      <section className="overview">
+      <div className="row greeting">
         <div>
-          <Wallet />
-          <h3 className="mt-6">Account overview</h3>
-          <p>Balance unavailable</p>
+          <Link className="accent flex items-center" to="/accounts">
+            <ChevronLeft />
+            Overview
+          </Link>
+          <h2>Accounts</h2>
         </div>
         <Create />
+      </div>
+      <section className="row account-total">
+        <div>
+          <p>Total balance · {accounts.length} accounts</p>
+          {accounts.length > 0 && (
+            <h3>{privacy || hiddenBalances ? "••••••" : totals(accounts)}</h3>
+          )}
+          <AccountStatus />
+          {!accounts.length && accountState === "ready" && (
+            <strong>No active or frozen accounts.</strong>
+          )}
+        </div>
+        <Refresh />
       </section>
-      <h3>Opened this session</h3>
-      <p>
-        Earlier accounts are not listed. You can enter a saved account ID to
-        transfer funds.
-      </p>
-      {!accounts.length && (
-        <Link className="btn mt-4 secondary" to="/transfer">
-          Transfer using an ID
-        </Link>
-      )}
-      {accounts.map((a) => (
-        <section key={a._id} className="panel mt-4 stack">
-          <div className="row">
-            <strong>{a.currency} account</strong>
-            <span className="badge" data-status={a.status}>
-              {a.status}
-            </span>
-          </div>
-          <Identifier id={a._id} />
-          <div className="row">
-            <p>Opened {new Date(a.createdAt).toLocaleString("en-IN")}</p>
-            {a.status === "ACTIVE" && (
-              <Link
-                className="accent"
-                to="/transfer"
-                onClick={() => select(a._id)}
-              >
-                Transfer money
-              </Link>
-            )}
-          </div>
-        </section>
-      ))}
+      <div className="dashboard-grid">
+        {accounts.map((a) => (
+          <section
+            key={a.accountId}
+            id={"account-" + a.accountId}
+            className="mt-4 stack"
+          >
+            <AccountCard account={a} />
+            <div className="row">
+              <details>
+                <summary className="cursor-pointer text-sm">
+                  Account ID for initial funding
+                </summary>
+                <Identifier id={a.accountId} />
+              </details>
+              {canSend(a) && (
+                <Link
+                  className="accent"
+                  to="/transfer"
+                  onClick={() => select(a.accountId)}
+                >
+                  Transfer money
+                </Link>
+              )}
+            </div>
+          </section>
+        ))}
+      </div>
     </>
   );
 }
-export function Preferences() {
-  const { mode, setMode } = useTheme();
-  return (
-    <div className="dashboard-grid settings">
-      <section className="panel">
-        <h2>Appearance</h2>
-        <p>Choose a theme for this device.</p>
-        <div className="flex flex-wrap gap-3 mt-5">
-          {["system", "light", "dark"].map((m) => (
-            <button
-              key={m}
-              aria-pressed={m === mode}
-              className={"btn capitalize " + (mode === m ? "" : "secondary")}
-              onClick={() => setMode(m)}
-            >
-              {m}
-            </button>
-          ))}
-        </div>
-      </section>
-      <section className="panel stack">
-        <h2>Security</h2>
-        <p>Changing your password signs you out.</p>
-        <PasswordForm />
-      </section>
-    </div>
-  );
-}
+export { default as Preferences } from "./Preferences";

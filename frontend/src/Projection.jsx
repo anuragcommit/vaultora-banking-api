@@ -2,7 +2,9 @@ export const money = (value) => "₹" + Math.round(value).toLocaleString("en-IN"
 
 function accumulated(amount, rate, months) {
   const r = rate / 1200;
-  return r ? (amount * ((1 + r) ** months - 1)) / r : amount * months;
+  return r
+    ? (amount * Math.expm1(months * Math.log1p(r))) / r
+    : amount * months;
 }
 
 export function project(amount, rate, months, sip) {
@@ -27,21 +29,31 @@ export function Projection({
   setMonths,
   sip,
   compact = false,
+  curve,
 }) {
   const { total, emi } = project(amount, rate, months, sip);
   const points = Array.from({ length: 31 }, (_, i) => {
     const time = (months * i) / 30;
-    const value = sip
-      ? accumulated(amount, rate, time) * (1 + rate / 1200)
-      : accumulated(emi, rate, months - time);
-    return i * 10 + "," + (94 - (88 * value) / (sip ? total : amount));
+    const value = curve
+      ? curve(time)
+      : sip
+        ? accumulated(amount, rate, time) * (1 + rate / 1200)
+        : accumulated(emi, rate, months - time) /
+          (1 + rate / 1200) ** (months - time);
+    return (
+      i * 10 +
+      "," +
+      (94 - (88 * value) / (curve ? curve(months) : sip ? total : amount))
+    );
   }).join(" ");
-  const id = sip ? "growth" : "loan";
+  const id = sip ? "growth" : "loan-balance";
   return (
     <div className="projection">
       {!compact && (
         <>
-          <p>Projected value in {months / 12} years</p>
+          <p>
+            Projected value in {months / 12} {months === 12 ? "year" : "years"}
+          </p>
           <output>{money(total)}</output>
         </>
       )}
@@ -50,9 +62,11 @@ export function Projection({
         preserveAspectRatio="none"
         role="img"
         aria-label={
-          sip
-            ? "Projected investment growth over " + months + " months"
-            : "Loan balance declining to zero over " + months + " months"
+          curve
+            ? "Estimated balance over time"
+            : sip
+              ? "Projected investment growth over " + months + " months"
+              : "Loan balance declining to zero over " + months + " months"
         }
       >
         <defs>
@@ -74,6 +88,16 @@ export function Projection({
           points={"0,100 " + points + " 300,100"}
           fill={"url(#" + id + ")"}
         />
+        {sip && (
+          <path
+            d={"M0 94 L300 " + (94 - (88 * amount * months) / total)}
+            fill="none"
+            stroke="currentColor"
+            opacity=".56"
+            strokeDasharray="4 4"
+            vectorEffect="non-scaling-stroke"
+          />
+        )}
         <polyline
           points={points}
           stroke="currentColor"
@@ -84,14 +108,16 @@ export function Projection({
       </svg>
       <div className="row">
         <small>
-          {compact
-            ? sip
-              ? "Investment growth"
-              : "Loan balance"
-            : "Time horizon"}
+          {curve
+            ? "Projection"
+            : compact
+              ? sip
+                ? "Investment growth"
+                : "Loan balance"
+              : "Time horizon"}
         </small>
         <div className="periods">
-          {[1, 3, 5, 10].map((y) => (
+          {[1, 3, 5, 10, 20].map((y) => (
             <button
               key={y}
               aria-pressed={months === 12 * y}

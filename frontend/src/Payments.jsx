@@ -1,3 +1,12 @@
+import { useDisplay } from "./store";
+import {
+  AccountStatus,
+  canSend,
+  validNumber,
+  formatBalance,
+  refreshAccounts,
+  Refresh,
+} from "./Balances";
 import { useRef, useState } from "react";
 import { Link, Navigate, useOutletContext } from "react-router-dom";
 import { ArrowUpRight, CircleCheck, Clock, ArrowDownLeft } from "lucide-react";
@@ -7,6 +16,8 @@ import { Identifier } from "./Identity";
 import { money } from "./Projection";
 
 const validId = (id) => /^[a-f0-9]{24}$/i.test(id);
+const normalize = (value) => value.toUpperCase().replace(/\s/g, "");
+const group = (value) => normalize(value).replace(/(.{4})(?=.)/g, "$1 ");
 function Receipt({ item }) {
   const privacy = useOutletContext();
   return (
@@ -19,7 +30,9 @@ function Receipt({ item }) {
       <h3>
         {item.funding ? "Initial funding" : "Transfer"} · {item.status}
       </h3>
-      <h2>{privacy ? "••••" : money(item.amount)}</h2>
+      <h2>
+        {privacy ? "••••" : money(item.amount) + " " + (item.currency || "")}
+      </h2>
       <p>
         {new Date(item.createdAt).toLocaleString("en-IN", {
           timeZone: "Asia/Kolkata",
@@ -31,9 +44,9 @@ function Receipt({ item }) {
       <small>Transaction reference</small>
       <Identifier id={item._id} reference />
       <small>From account</small>
-      <Identifier id={item.fromAccount} />
+      <Identifier id={item.fromAccountNumber ?? item.fromAccount} />
       <small>To account</small>
-      <Identifier id={item.toAccount} />
+      <Identifier id={item.toAccountNumber ?? item.toAccount} />
     </div>
   );
 }
@@ -58,7 +71,9 @@ export function Activity({ recent = false }) {
         </div>
       )}
       {receipts.slice(0, recent ? 2 : undefined).map((item) => {
-        const internal = accounts.some((a) => a._id === item.toAccount);
+        const internal = accounts.some(
+          (a) => a.accountNumber === item.toAccountNumber,
+        );
         return (
           <button
             key={item._id}
@@ -89,29 +104,37 @@ export function Activity({ recent = false }) {
 }
 
 export default function Payments({ funding = false }) {
-  const { user, accounts, selected, record } = useSession();
+  const hiddenBalances = useDisplay((s) => s.hideBalances);
+  const { user, accounts, selected, record, accountState } = useSession();
   const privacy = useOutletContext();
-  const [source, choose] = useState(selected || accounts[0]?._id || "");
-  const [manual, enter] = useState(""),
-    [receiver, setReceiver] = useState(""),
+  const active = accounts.filter(canSend);
+  const [chosen, choose] = useState("");
+  const source =
+    chosen ||
+    active.find((a) => a.accountId === selected)?.accountNumber ||
+    active.find((a) => a.isPrimary)?.accountNumber ||
+    active[0]?.accountNumber ||
+    "";
+  const [receiver, setReceiver] = useState(""),
     [amount, setAmount] = useState("");
   const [error, fail] = useState(""),
     [busy, wait] = useState(false),
     [receipt, show] = useState(null);
   const dialog = useRef(null),
     lock = useRef(false);
-  const fromAccount = (source || manual).trim().toLowerCase(),
-    toAccount = receiver.trim().toLowerCase();
-  const account = accounts.find((a) => a._id === fromAccount);
+  const account = active.find((a) => a.accountNumber === source);
+  const destination = funding
+    ? receiver.trim().toLowerCase()
+    : normalize(receiver);
   const value = Number(amount);
   const problem =
-    !funding && !validId(fromAccount)
-      ? "Enter a valid sender account ID."
-      : !funding && account && account.status !== "ACTIVE"
-        ? "Choose an active account."
-        : !validId(toAccount)
-          ? "Enter a valid receiver account ID."
-          : !funding && fromAccount === toAccount
+    !funding && !account
+      ? "Choose an active sender."
+      : funding && !validId(destination)
+        ? "Enter a valid receiver account ID."
+        : !funding && !validNumber(destination)
+          ? "Enter a valid 16-character Vaultora account number."
+          : !funding && source === destination
             ? "Choose a different receiver account."
             : !Number.isSafeInteger(value) ||
                 value <= 0 ||
@@ -119,7 +142,7 @@ export default function Payments({ funding = false }) {
               ? "Enter a positive whole INR amount."
               : "";
   if (funding && user.systemUser !== true)
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to="/accounts" replace />;
   if (privacy)
     return (
       <section className="panel">
@@ -127,12 +150,26 @@ export default function Payments({ funding = false }) {
         <p>Turn off privacy mode to review account details before sending.</p>
       </section>
     );
-  const body = {
-    ...(funding ? {} : { fromAccount }),
-    toAccount,
-    amount: value,
-  };
-
+  if (!funding && !receipt && !account)
+    return (
+      <section className="panel payment stack">
+        <h2>Transfer money</h2>
+        <AccountStatus />
+        {accountState === "ready" && (
+          <p>No active customer account is eligible to send money.</p>
+        )}
+        <Link to="/accounts" className="accent">
+          View accounts
+        </Link>
+      </section>
+    );
+  const body = funding
+    ? { toAccount: destination, amount: value }
+    : {
+        fromAccountNumber: source,
+        toAccountNumber: destination,
+        amount: value,
+      };
   function review(e) {
     e.preventDefault();
     fail(problem);
@@ -154,9 +191,14 @@ export default function Payments({ funding = false }) {
         sessionStorage.getItem(intent) || crypto.randomUUID();
       sessionStorage.setItem(intent, idempotencyKey);
       const { data } = await transfer({ ...body, idempotencyKey }, funding);
-      const item = { ...data, funding };
+      const item = {
+        ...data,
+        _id: funding ? data._id : data.transactionId,
+        funding,
+      };
       record(item);
       if (data.status === "COMPLETED") {
+        refreshAccounts({ force: true });
         sessionStorage.removeItem(intent);
         dialog.current?.close();
         show(item);
@@ -205,47 +247,39 @@ export default function Payments({ funding = false }) {
       <form className="stack mt-4" onSubmit={review} onChange={() => fail("")}>
         {!funding && (
           <>
-            {accounts.length > 0 && (
-              <label>
-                Sender account
-                <select value={source} onChange={(e) => choose(e.target.value)}>
-                  {accounts.map((a) => (
-                    <option key={a._id} value={a._id}>
-                      {a.currency} · •••• {a._id.slice(-4)} · {a.status}
-                    </option>
-                  ))}
-                  <option value="">Enter another account ID</option>
-                </select>
-              </label>
-            )}
-            {!source && (
-              <label>
-                Sender account ID
-                <div className="field">
-                  <input
-                    required
-                    value={manual}
-                    onChange={(e) => enter(e.target.value)}
-                    placeholder="24-character ID"
-                  />
-                </div>
-              </label>
-            )}
-            <p className="text-sm">
-              Balance unavailable. The bank checks available funds when you
-              confirm.
-            </p>
+            <label>
+              Sender account
+              <select value={source} onChange={(e) => choose(e.target.value)}>
+                {active.map((a) => (
+                  <option key={a.accountId} value={a.accountNumber}>
+                    {a.nickname} · {a.accountType} · {a.accountNumber.slice(-4)}
+                    {a.isPrimary ? " · Primary" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="review stack">
+              <strong>{account.nickname}</strong>
+              <code>{group(source)}</code>
+              <p>
+                Balance {hiddenBalances ? "••••" : formatBalance(account)}{" "}
+                <Refresh id={account.accountId} />
+              </p>
+              <AccountStatus />
+            </div>
           </>
         )}
         <label>
-          Receiver account ID
+          {funding ? "Receiver account ID" : "Receiver account number"}
           <div className="field">
             <input
               required
               id="receiver"
               value={receiver}
-              onChange={(e) => setReceiver(e.target.value)}
-              placeholder="24-character ID"
+              onChange={(e) =>
+                setReceiver(funding ? e.target.value : group(e.target.value))
+              }
+              placeholder={funding ? "24-character ID" : "VLT1 01•• •••• ••••"}
             />
           </div>
         </label>
@@ -284,11 +318,11 @@ export default function Payments({ funding = false }) {
           {!funding && (
             <>
               <small>From</small>
-              <code>{fromAccount}</code>
+              <code>{group(source)}</code>
             </>
           )}
           <small>To</small>
-          <code>{toAccount}</code>
+          <code>{funding ? destination : group(destination)}</code>
           {error && <p role="alert">{error}</p>}
           <div className="row">
             <button

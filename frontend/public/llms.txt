@@ -1,0 +1,13 @@
+# Vaultora
+
+> Educational banking simulation in INR. No real funds are involved. The calculators illustrate hypothetical outcomes.
+
+## Public resources
+
+- [Vaultora](/): Educational banking simulation.
+- [Preview](/#features): Interactive demo accounts and transfers.
+- [Accounts](/#types): Savings and Current accounts.
+- [About Vaultora](/about): Engineering and developer background.
+- [Loan planning](/#planning): Explore monthly investments and loan payments.
+- [Privacy](/#privacy): Verification and sign-in alerts.
+- [Frequently asked questions](/#faq): Account and calculator guidance.

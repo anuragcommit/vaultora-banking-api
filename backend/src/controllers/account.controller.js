@@ -15,7 +15,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asynchandler.js";
 
-import { sendEmail } from "../services/email.service.js";
+import { sendAccountOpeningEmail, sendAccountCreatedEmail } from "../services/email.service.js";
 
 
 // Generate protected OTP digest
@@ -233,9 +233,10 @@ const sendAccountOpeningOTP = asyncHandler(async (req, res) => {
 
     // 11. Store pending account application
 
+    let previous;
     try {
 
-        await AccountOpeningOtp.updateOne(
+        previous = await AccountOpeningOtp.findOneAndUpdate(
             {
                 user: userId,
 
@@ -273,9 +274,10 @@ const sendAccountOpeningOTP = asyncHandler(async (req, res) => {
 
             {
                 upsert: true,
-                runValidators: true
+                runValidators: true,
+                returnDocument: 'before'
             }
-        );
+        ).select('+digest');
 
     } catch (error) {
 
@@ -297,100 +299,23 @@ const sendAccountOpeningOTP = asyncHandler(async (req, res) => {
 
     try {
 
-        await sendEmail(
-            user.email,
+        const info = await sendAccountOpeningEmail(user.email, accountType, otp);
+        if (!info?.accepted?.some(address => address.toLowerCase() === user.email.toLowerCase())) {
+            throw new Error("Recipient not accepted");
+        }
 
-            "Vaultora | Account Opening Verification",
+    } catch {
 
-            `Your verification code for opening a ${accountType} account is ${otp}. This code expires in 5 minutes.`,
-
-            `
-            <div style="
-                font-family:Arial,sans-serif;
-                max-width:600px;
-                margin:auto;
-                background:#ffffff;
-                border:1px solid #e2e8f0;
-                border-radius:16px;
-                overflow:hidden;
-            ">
-
-                <div style="
-                    background:#0f172a;
-                    padding:32px;
-                    text-align:center;
-                ">
-                    <h1 style="color:white;margin:0;">
-                        Vault<span style="color:#34d399;">ora</span>
-                    </h1>
-
-                    <p style="
-                        color:#cbd5e1;
-                        font-size:12px;
-                        letter-spacing:2px;
-                    ">
-                        YOUR MONEY. YOUR CONTROL.
-                    </p>
-                </div>
-
-                <div style="padding:30px;">
-
-                    <h2 style="color:#0f172a;text-align:center;">
-                        Verify your account opening
-                    </h2>
-
-                    <p style="color:#475569;line-height:24px;">
-                        We received a request to open a new
-                        ${accountType.toLowerCase()} account.
-                        Enter the following code to continue.
-                    </p>
-
-                    <div style="
-                        background:#f8fafc;
-                        padding:28px;
-                        text-align:center;
-                        border-radius:12px;
-                    ">
-
-                        <h1 style="
-                            letter-spacing:6px;
-                            color:#0f172a;
-                        ">
-                            ${otp}
-                        </h1>
-
-                        <p style="color:#047857;">
-                            Valid for 5 minutes
-                        </p>
-
-                    </div>
-
-                    <p style="
-                        background:#fffbeb;
-                        padding:16px;
-                        color:#92400e;
-                        line-height:22px;
-                    ">
-                        Never share this OTP with anyone.
-                        If you did not request a new account,
-                        do not enter or share this code.
-                    </p>
-
-                    <p>Warm regards,<br>
-                    <strong>Team Vaultora</strong></p>
-
-                </div>
-
-            </div>
-            `
-        );
-
-    } catch (error) {
-
-        await AccountOpeningOtp.deleteOne({
-            user: userId,
-            digest: hash
-        });
+        // Only roll back this reservation, never a concurrent replacement.
+        const pending = { user: userId, digest: hash, expiresAt: new Date(now + ACCOUNT_CONFIG.OTP_EXPIRY) };
+        if (previous && previous.expiresAt > new Date()) {
+            const { email, accountType, nickname, purpose, termsAcceptedAt, digest, attempts, resendAt, expiresAt } = previous;
+            await AccountOpeningOtp.updateOne(pending, {
+                $set: { email, accountType, nickname, purpose, termsAcceptedAt, digest, attempts, resendAt, expiresAt }
+            });
+        } else {
+            await AccountOpeningOtp.deleteOne(pending);
+        }
 
         throw new ApiError(
             503,
@@ -745,119 +670,8 @@ const createAccount = asyncHandler(async (req, res) => {
     };
 
 
-    // 25. Mask account number for email
-
-    const maskedAccountNumber =
-        "VLT •••• •••• " +
-        createdAccount.accountNumber.slice(-4);
-
-
-    // 26. Send account creation confirmation
-
-    sendEmail(
-
-        accountHolder.email,
-
-        "Vaultora | Account Created Successfully",
-
-        `Your ${createdAccount.accountType} account ending in ${
-            createdAccount.accountNumber.slice(-4)
-        } has been created successfully.`,
-
-        `
-        <div style="
-            max-width:600px;
-            margin:auto;
-            font-family:Arial,sans-serif;
-            border:1px solid #e2e8f0;
-            border-radius:16px;
-            overflow:hidden;
-        ">
-
-            <div style="
-                background:#0f172a;
-                padding:32px;
-                text-align:center;
-            ">
-                <h1 style="color:white;margin:0;">
-                    Vault<span style="color:#34d399;">ora</span>
-                </h1>
-
-                <p style="
-                    color:#cbd5e1;
-                    letter-spacing:2px;
-                    font-size:12px;
-                ">
-                    YOUR MONEY. YOUR CONTROL.
-                </p>
-            </div>
-
-            <div style="padding:30px;">
-
-                <h2 style="color:#047857;text-align:center;">
-                    Account Created Successfully
-                </h2>
-
-                <p style="color:#475569;">
-                    Your new Vaultora account is now active.
-                </p>
-
-                <div style="
-                    padding:20px;
-                    background:#f8fafc;
-                    border-radius:12px;
-                    color:#0f172a;
-                ">
-
-                    <p>
-                        <strong>Account Number</strong><br>
-                        ${maskedAccountNumber}
-                    </p>
-
-                    <p>
-                        <strong>Account Type</strong><br>
-                        ${createdAccount.accountType}
-                    </p>
-
-                    <p>
-                        <strong>Currency</strong><br>
-                        ${createdAccount.currency}
-                    </p>
-
-                    <p>
-                        <strong>Opening Balance</strong><br>
-                        ₹0.00
-                    </p>
-
-                    <p>
-                        <strong>Status</strong><br>
-                        ACTIVE
-                    </p>
-
-                </div>
-
-                <p style="
-                    background:#fffbeb;
-                    padding:16px;
-                    color:#92400e;
-                ">
-                    Never share your password, OTP or
-                    transaction PIN with anyone.
-                </p>
-
-                <p>Warm regards,<br>
-                <strong>Team Vaultora</strong></p>
-
-                <p style="font-size:12px;color:#64748b;">
-                    Educational banking simulation.
-                    No real funds are involved.
-                </p>
-
-            </div>
-
-        </div>
-        `
-    ).catch(() => {
+    // Send confirmation only after commit.
+    sendAccountCreatedEmail(accountHolder.email, accountDetails).catch(() => {
         console.error("Account creation email failed");
     });
 
@@ -874,6 +688,47 @@ const createAccount = asyncHandler(async (req, res) => {
 
 });
 
+
+const getUserAccounts = asyncHandler(async (req, res) => {
+    const accounts = await Account.find({
+        user: req.user.userId,
+        status: { $in: ["ACTIVE", "FROZEN"] }
+    }).sort({ isPrimary: -1, createdAt: 1 });
+
+    const details = await Promise.all(accounts.map(async account => ({
+        accountId: account._id,
+        accountNumber: account.accountNumber,
+        accountType: account.accountType,
+        nickname: account.nickname,
+        purpose: account.purpose,
+        currency: account.currency,
+        status: account.status,
+        isPrimary: account.isPrimary,
+        balance: await account.getBalance(),
+        createdAt: account.createdAt
+    })));
+
+    return res.status(200).json(new ApiResponse(200, details, "Accounts fetched successfully"));
+});
+
+const getAccountBalance = asyncHandler(async (req, res) => {
+    const { accountId } = req.params;
+    if (!mongoose.isObjectIdOrHexString(accountId)) {
+        throw new ApiError(400, "Invalid account ID");
+    }
+
+    const account = await Account.findOne({ _id: accountId, user: req.user.userId });
+    if (!account) {
+        throw new ApiError(404, "Account not found");
+    }
+
+    return res.status(200).json(new ApiResponse(200, {
+        accountId: account._id,
+        accountNumber: account.accountNumber,
+        currency: account.currency,
+        balance: await account.getBalance()
+    }, "Account balance fetched successfully"));
+});
 
 const getAccountEligibility = asyncHandler(async (req, res) => {
 
@@ -928,6 +783,8 @@ const getAccountEligibility = asyncHandler(async (req, res) => {
 
 
 export {
+    getUserAccounts,
+    getAccountBalance,
     createAccount,
     getAccountEligibility,
     sendAccountOpeningOTP,

@@ -510,8 +510,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
     }
 
 
-    // 30. Add transaction email notifications here
-    // Only send notifications when isReplay is false
+    if (!isReplay) notifyTransfer(transaction);
 
 
     // 31. Prepare response

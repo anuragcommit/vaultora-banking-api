@@ -1,0 +1,233 @@
+.public.access {
+  width: 100%;
+  background: var(--card);
+  position: relative;
+  isolation: isolate;
+}
+.access header,
+.access footer.site-footer {
+  padding: 16px 4%;
+  border: 0;
+}
+.access footer.site-footer {
+  text-align: center;
+  justify-content: center;
+  color: var(--muted);
+  margin-left: 50%;
+  font-size: 14px;
+}
+.access header a {
+  color: white;
+}
+.access .auth {
+  display: grid;
+  grid-template-columns: 50% 50%;
+  padding: 10px 0;
+}
+.access .access-brand {
+  display: grid;
+  justify-items: center;
+  gap: 36px;
+  color: white;
+  text-align: center;
+}
+.access .access-brand:before {
+  content: "";
+  position: absolute;
+  inset: 0 50% 0 0;
+  background: radial-gradient(ellipse at 50% 40%, #103b49, #08182f 68%);
+  z-index: -1;
+}
+.access .access-brand h2 {
+  font-size: clamp(34px, 3.6vw, 64px);
+  line-height: 1.07;
+}
+.access .signature {
+  --p: 0;
+  --mint: #51efb9;
+  width: min(38vw, 46vh);
+}
+.access .form-frame {
+  position: relative;
+  width: min(84%, 404px);
+}
+.access .auth form {
+  width: 100%;
+  padding: 0;
+  gap: 14px;
+}
+.access form h2 {
+  font-size: 32px;
+  margin-bottom: -9px;
+}
+.access form p {
+  color: var(--muted);
+}
+.access fieldset:not([hidden]) {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+}
+.access .field {
+  margin-top: 4px;
+  border-radius: 11px;
+  box-shadow: 0 2px 5px #04162906;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.access .field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.access .field input,
+.access .field button {
+  height: 42px;
+}
+.access .btn {
+  min-height: 46px;
+  justify-content: center;
+}
+.access .access-step {
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 13px;
+}
+.verify-step p {
+  margin-bottom: 18px;
+}
+.verify-step input {
+  letter-spacing: 0.22em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .verify-step {
+    animation: enter 0.2s ease-out;
+  }
+}
+@media (max-width: 820px) {
+  .access .auth {
+    grid-template-columns: 100%;
+    padding: 20px 0;
+  }
+  .access .access-brand {
+    display: none;
+  }
+  .access header a {
+    color: var(--ink);
+  }
+  .access footer.site-footer {
+    margin-left: 0;
+  }
+  .access .form-frame {
+    width: min(89%, 404px);
+  }
+  .access .field input {
+    font-size: 16px;
+  }
+}
+
+.access .form-side {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+}
+.access .vaulty {
+  width: 118px;
+  height: 118px;
+  position: absolute;
+  right: -28px;
+  top: -54px;
+  z-index: 1;
+  touch-action: manipulation;
+}
+.access canvas {
+  width: 100%;
+  height: 100%;
+}
+.access form h2 {
+  font-size: clamp(24px, 2.2vw, 30px);
+}
+@media (min-width: 821px) {
+  .access:before {
+    content: "";
+    position: absolute;
+    inset: 0 50% 0 0;
+    background: radial-gradient(ellipse at 50% 40%, #103b49, #08182f 68%);
+    z-index: -1;
+  }
+  .access .access-brand:before {
+    content: none;
+  }
+  .access.joining:before,
+  .access.joining .access-brand {
+    transform: translateX(100%);
+  }
+  .access.joining .form-side,
+  .access.joining footer.site-footer {
+    transform: translateX(-100%);
+  }
+  .access.joining header a {
+    color: var(--ink);
+  }
+  .access .access-brand h2 {
+    font-size: clamp(31px, 3.25vw, 56px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access:before,
+  .access .form-side,
+  .access .access-brand,
+  .access footer.site-footer {
+    transition: transform 0.6s cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  .access form,
+  .access .access-brand h2 {
+    animation: arrive 0.36s ease-out;
+  }
+  .access .access-brand h2.leaving,
+  .access form.leaving {
+    animation: arrive 0.22s ease-in reverse both;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(9px);
+    }
+  }
+}
+@media (max-width: 1100px) {
+  .access .vaulty {
+    width: 86px;
+    height: 86px;
+    right: -12px;
+    top: -42px;
+  }
+}
+@media (max-width: 480px) {
+  .access .vaulty {
+    width: 68px;
+    height: 68px;
+    right: 0;
+    top: -49px;
+  }
+  .access .auth {
+    padding-top: 48px;
+  }
+}
+@media (max-width: 365px) {
+  .access .vaulty {
+    top: -66px;
+  }
+  .access .auth {
+    padding-top: 70px;
+  }
+}
+
+@media (max-width: 480px) {
+  .access .vaulty {
+    top: -67px;
+  }
+  .access .auth {
+    padding-top: 68px;
+  }
+}

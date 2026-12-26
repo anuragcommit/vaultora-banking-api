@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { LockKeyhole, Mail, ShieldCheck, CircleCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "./Public";
-import { Brand, Toggle, Notice } from "./ui";
+import { Brand, Toggle, Footer } from "./ui";
 import { useSession } from "./store";
 import {
   changePassword,
@@ -247,9 +247,7 @@ export function Recovery() {
           </Link>
         </div>
       </section>
-      <footer>
-        <Notice />
-      </footer>
+      <Footer/>
     </div>
   );
 }

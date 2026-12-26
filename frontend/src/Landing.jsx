@@ -1,341 +1,311 @@
-import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  Wallet,
-  ShieldCheck,
-  ChartSpline,
-  MailCheck,
-  KeyRound,
-  EyeOff,
-  Bell,
-  Plus,
-} from "lucide-react";
-import { Brand, Toggle, Notice } from "./ui";
-import { useSession } from "./store";
-import { Projection, project, money } from "./Projection";
-import { useState } from "react";
+import photograph from "./assets/green_shirt.webp";
+import Portrait from "./Portrait";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
+import { Menu, X, ArrowRight, ArrowDown, ArrowUpRight } from "lucide-react";
+import { Brand, Toggle, Footer } from "./ui";
+import Art from "./Art";
+import "./marketing.css";
 
-function Preview() {
-  const [months, setMonths] = useState(60);
-  const [amount, setAmount] = useState(5000);
+const Story = lazy(() => import("./Story"));
+const sections = [
+  ["Features", "features"],
+  ["Accounts", "types"],
+  ["Calculators", "planning"],
+];
+export function Social() {
   return (
-    <section className="preview" aria-label="Interactive SIP preview">
-      <div className="row">
-        <span className="flex items-center gap-2">
-          <ChartSpline /> SIP preview
-        </span>
-        <small>Illustration · 12% p.a.</small>
+    <div className="social">
+      <a
+        href="https://github.com/anuragcommit"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 .7A11.6 11.6 0 0 0 8.3 23.3c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2 0 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.2-.1-.3-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11 11 0 0 1 6 0c2.2-1.5 3.2-1.2 3.2-1.2.7 1.6.3 2.9.2 3.2.8.9 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.5.4.9 1.2.9 2.4v3.1c0 .4.2.7.8.6A11.6 11.6 0 0 0 12 .7" />
+        </svg>
+        GitHub
+      </a>
+      <a
+        href="https://www.linkedin.com/in/anuragsingh28"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fillRule="evenodd"
+            d="M2 1h20q1 0 1 1v20q0 1-1 1H2q-1 0-1-1V2q0-1 1-1M5 9v10h3V9zm1.5-5a1.8 1.8 0 1 0 .01 3.6A1.8 1.8 0 0 0 6.5 4M10 9v10h3v-5.5c0-2.6 4-3.2 4 0V19h3v-6c0-5-5-5-7-2.5V9z"
+          />
+        </svg>
+        LinkedIn
+      </a>
+    </div>
+  );
+}
+
+export function PublicShell() {
+  const [open, toggle] = useState(false);
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    toggle(false);
+    if (!hash) window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname, hash]);
+  const links = (
+    <>
+      {sections.map(([name, id]) => (
+        <Link key={id} to={"/#" + id}>
+          {name}
+        </Link>
+      ))}
+      <Link to="/about">About Us</Link>
+    </>
+  );
+  return (
+    <div className="marketing">
+      <header
+        className="mast"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") toggle(false);
+        }}
+      >
+        <div className="wrap bar">
+          <Brand />
+          <div
+            className="site-links"
+            role="navigation"
+            aria-label="Public pages"
+          >
+            {links}
+          </div>
+          <div className="bar-actions">
+            <Toggle />
+            <Link className="signin" to="/login">
+              Sign in
+            </Link>
+            <Link className="btn" to="/register">
+              Create account
+            </Link>
+            <button
+              aria-label="Menu"
+              aria-expanded={open}
+              className="mobile-menu"
+              onClick={() => toggle(!open)}
+            >
+              {open ? <X /> : <Menu />}
+            </button>
+          </div>
+        </div>
+        {open && (
+          <div className="menu-links" onClick={() => toggle(false)}>
+            {links}
+            <Link to="/login">Sign in</Link>
+          </div>
+        )}
+      </header>
+      <Outlet />
+      <Footer>
+        <div className="wrap foot">
+          <Brand />
+          <div className="site-links">{links}</div>
+          <Social />
+        </div>
+      </Footer>
+    </div>
+  );
+}
+
+export function useAnchor() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
+}
+
+function Hero() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const scene = ref.current;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame;
+    function update() {
+      frame = 0;
+      const p = motion.matches
+        ? 1
+        : Math.min(
+            1,
+            Math.max(
+              0,
+              window.scrollY /
+                Math.max(1, scene.offsetHeight - scene.firstChild.offsetHeight),
+            ),
+          );
+      scene.style.setProperty("--p", p);
+    }
+    function scroll() {
+      if (!frame) frame = requestAnimationFrame(update);
+    }
+    update();
+    window.addEventListener("scroll", scroll, { passive: true });
+    window.addEventListener("resize", scroll);
+    motion.addEventListener("change", scroll);
+    return () => {
+      window.removeEventListener("scroll", scroll);
+      window.removeEventListener("resize", scroll);
+      motion.removeEventListener("change", scroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+  return (
+    <section className="intro" ref={ref}>
+      <div className="intro-stage">
+        <div className="wrap intro-grid">
+          <div className="intro-copy">
+            <span className="kicker">The banking simulation</span>
+            <h1>
+              Your money.
+              <br />
+              <em>Your control.</em>
+            </h1>
+            <p>
+              Open an INR account, send a simulated transfer and plan for
+              tomorrow. Learn how banking works without using real money.
+            </p>
+            <div className="intro-actions">
+              <Link to="/register" className="btn">
+                Create account <ArrowRight />
+              </Link>
+              <Link to="/#features">
+                Explore features <ArrowDown />
+              </Link>
+            </div>
+          </div>
+          <div className="signature" aria-hidden="true">
+            <Constellation />
+            <strong>Vaultora</strong>
+          </div>
+        </div>
       </div>
-      <Projection {...{ months, setMonths, amount }} rate={12} sip />
-      <label className="row" htmlFor="monthly">
-        Monthly investment <b>₹{amount.toLocaleString("en-IN")}</b>
-      </label>
-      <input
-        id="monthly"
-        type="range"
-        min="500"
-        max="50000"
-        step="500"
-        value={amount}
-        onChange={(e) => setAmount(e.target.valueAsNumber)}
-      />
-      <small>Monthly compounding. Returns are not guaranteed.</small>
+    </section>
+  );
+}
+export function Landing() {
+  return (
+    <main className="marketing-main">
+      <Hero />
+      <Suspense
+        fallback={
+          <section className="story-loading" role="status">
+            Loading Vaultora…
+          </section>
+        }
+      >
+        <Story />
+      </Suspense>
+    </main>
+  );
+}
+
+export function Developer({ full = false }) {
+  return (
+    <section className={full ? "developer about-developer" : "developer"}>
+      <div className="wrap split-story">
+        <div>
+          <span className="kicker">Behind Vaultora</span>
+          <div className="developer-name">
+            {!full && <Portrait />}
+            <h2>Anurag Singh</h2>
+          </div>
+          <p>Backend Developer</p>
+        </div>
+        {full && (
+          <svg
+            className="developer-art"
+            viewBox="0 0 1024 1536"
+            role="img"
+            aria-label="Anurag Singh"
+          >
+            <defs>
+              <filter id="editorial-ink" colorInterpolationFilters="sRGB">
+                <feColorMatrix values=".16 .48 .06 0 .02 .21 .63 .08 0 .09 .21 .63 .08 0 .15 -2 -7 -1 0 9.55" />
+              </filter>
+              <pattern
+                id="newsprint"
+                width="12"
+                height="12"
+                patternUnits="userSpaceOnUse"
+              >
+                <circle cx="6" cy="6" r="2.8" fill="#041425" opacity=".4" />
+              </pattern>
+            </defs>
+            <image
+              href={photograph}
+              width="1024"
+              height="1536"
+              filter="url(#editorial-ink)"
+            />
+            <rect width="100%" height="100%" fill="url(#newsprint)" />
+          </svg>
+        )}
+        <div>
+          <p>
+            I'm a backend developer passionate about building reliable systems
+            and solving real-world engineering problems. Vaultora is my
+            exploration of how modern banking systems handle money, security and
+            transactions behind the scenes.
+          </p>
+          <Social />
+          {!full && (
+            <Link className="text-link" to="/about">
+              About the project <ArrowUpRight />
+            </Link>
+          )}
+        </div>
+      </div>
     </section>
   );
 }
 
-function LoanPreview() {
-  const [years, setYears] = useState(3);
-  const [amount, setAmount] = useState(300000);
-  const { emi, total, difference } = project(amount, 9, years * 12, false);
+export function Constellation() {
   return (
-    <div className="panel loan-example">
-      <label className="row" htmlFor="loan">
-        Loan amount <b>{money(amount)}</b>
-      </label>
-      <input
-        id="loan"
-        type="range"
-        min="50000"
-        max="2000000"
-        step="10000"
-        value={amount}
-        onChange={(e) => setAmount(e.target.valueAsNumber)}
-      />
-      <div className="row">
-        Repayment term
-        <div className="periods">
-          {[2, 3, 5, 7].map((y) => (
-            <button
-              key={y}
-              aria-pressed={years === y}
-              onClick={() => setYears(y)}
-            >
-              {y}Y
-            </button>
+    <div className="constellation">
+      <Art />
+      <svg viewBox="0 0 500 500" className="orbit">
+        <g>
+          {[0, 60, 120].map((a) => (
+            <ellipse
+              key={a}
+              cx="250"
+              cy="250"
+              rx="200"
+              ry="105"
+              transform={"rotate(" + a + " 250 250)"}
+              stroke="currentColor"
+              opacity=".27"
+              fill="none"
+            />
           ))}
-        </div>
-      </div>
-      <div className="loan-result">
-        <p>Estimated monthly EMI</p>
-        <output>{money(emi)}</output>
-        <div className="split">
-          <span style={{ width: (amount / total) * 100 + "%" }} />
-        </div>
-        <div className="row">
-          <span>
-            Principal <b>{money(amount)}</b>
-          </span>
-          <span>
-            Interest <b>{money(difference)}</b>
-          </span>
-        </div>
-      </div>
-      <p className="text-sm">Fixed annual rate of 9%. Excludes fees.</p>
-    </div>
-  );
-}
-
-const questions = [
-  [
-    "Can I use real money here?",
-    "Vaultura is an educational banking simulation. You can explore account creation and financial planning without moving real funds.",
-  ],
-  [
-    "What if my verification code hasn’t arrived?",
-    "Check the email address and your spam folder. After 60 seconds, choose Resend code and use the newest email. Each code lasts five minutes.",
-  ],
-  [
-    "What’s the difference between SIP and EMI?",
-    "A systematic investment plan (SIP) models regular investments. An equated monthly instalment (EMI) is a loan payment that includes principal and interest.",
-  ],
-  [
-    "How is the investment preview calculated?",
-    "The preview assumes a deposit at the start of every month and a 12% annual rate compounded monthly. Actual returns can vary. You can change the rate in the dashboard calculator.",
-  ],
-  [
-    "Where can I find my account ID?",
-    "After opening an account, use the copy button on your dashboard. Only accounts opened during the current session are listed, so save the ID before refreshing.",
-  ],
-];
-
-function Explore() {
-  return (
-    <div className="explore">
-      <section id="start">
-        <p className="eyebrow">
-          <span />
-          Getting started
-        </p>
-        <h2>From sign-up to your first account</h2>
-        <ol className="steps">
-          {[
-            [
-              MailCheck,
-              "Verify your email",
-              "Enter your details and request a six-digit code. Use it within five minutes to finish registration.",
-            ],
-            [
-              KeyRound,
-              "Sign in to Vaultura",
-              "Use your email and password to reach your dashboard. Check your inbox for a sign-in alert.",
-            ],
-            [
-              Wallet,
-              "Open an INR account",
-              "Choose New account and confirm. You can copy the account ID or switch between accounts opened in this session.",
-            ],
-          ].map(([Icon, title, text], i) => (
-            <li key={title}>
-              <div className="row">
-                <i>
-                  <Icon />
-                </i>
-                <b>0{i + 1}</b>
-              </div>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-      <section className="story" id="planning">
-        <div>
-          <p className="eyebrow">
-            <span />
-            Loan planning
-          </p>
-          <h2>What fits your monthly budget?</h2>
-          <p>
-            Try the same loan over two years and then five. A longer term lowers
-            the monthly payment, but increases the interest you pay overall.
-          </p>
-          <p>
-            Adjust the amount here, or sign in to explore different rates and
-            repayment periods.
-          </p>
-          <Link className="accent" to="/login">
-            Explore the calculators <ArrowRight />
-          </Link>
-        </div>
-        <LoanPreview />
-      </section>
-      <section className="story safeguards" id="privacy">
-        <div>
-          <p className="eyebrow">
-            <span />
-            Privacy and access
-          </p>
-          <h2>Keep your details to yourself.</h2>
-          <p>
-            Sharing a screen or signing in somewhere new? These tools help you
-            control what’s visible and spot unfamiliar activity.
-          </p>
-        </div>
-        <div>
-          {[
-            [
-              EyeOff,
-              "Privacy mode",
-              "Use the eye icon to mask your name and account IDs on the dashboard.",
-            ],
-            [
-              Bell,
-              "Sign-in alerts",
-              "Review the time, browser and device in your login email.",
-            ],
-            [
-              ShieldCheck,
-              "One-time verification",
-              "Only enter your code on the registration page. Never share it by email or phone.",
-            ],
-          ].map(([Icon, title, text]) => (
-            <div className="guard" key={title}>
-              <Icon />
-              <div>
-                <strong>{title}</strong>
-                <p>{text}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-      <section className="story faq" id="faq">
-        <div>
-          <p className="eyebrow">
-            <span />
-            Common questions
-          </p>
-          <h2>Before you begin</h2>
-        </div>
-        <div>
-          {questions.map(([q, a]) => (
-            <details key={q}>
-              <summary className="row">
-                {q}
-                <Plus />
-              </summary>
-              <p>{a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-      <section className="row join">
-        <div>
-          <h2>Explore Vaultura</h2>
-          <p>Practice banking with simulated funds.</p>
-        </div>
-        <Link className="btn" to="/register">
-          Create your profile <ArrowRight />
-        </Link>
-      </section>
-    </div>
-  );
-}
-export function Landing() {
-  const user = useSession((s) => s.user);
-  return (
-    <div className="public landing">
-      <header>
-        <Brand />
-        {!user && (
-          <div className="hidden lg:flex gap-7 text-sm font-semibold">
-            <a href="#start">Getting started</a>
-            <a href="#planning">Calculators</a>
-            <a href="#privacy">Privacy</a>
-            <a href="#faq">FAQs</a>
-          </div>
-        )}
-        <div className="flex gap-4 items-center">
-          <Toggle />
-          {!user && (
-            <Link className="hidden sm:block font-semibold" to="/login">
-              Sign in
-            </Link>
-          )}
-          <Link className="btn" to={user ? "/dashboard" : "/register"}>
-            {user ? "Dashboard" : "Get started"} <ArrowRight />
-          </Link>
-        </div>
-      </header>
-      <section className="hero">
-        <div>
-          <p className="eyebrow">
-            <span /> Digital banking
-          </p>
-          <h1>
-            Your money.
-            <br />
-            <em>Your control.</em>
-          </h1>
-          <p className="lead">
-            Open an INR account, explore loan repayments and see how monthly
-            investments could grow.
-          </p>
-          <div className="flex gap-3 mt-8">
-            {user ? (
-              <Link className="btn" to="/dashboard">
-                Open dashboard <ArrowRight />
-              </Link>
-            ) : (
-              <>
-                <Link className="btn" to="/register">
-                  Create account <ArrowRight />
-                </Link>
-                <Link className="btn secondary" to="/login">
-                  Sign in
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-        <Preview />
-      </section>
-      <section className="features">
-        {[
-          [Wallet, "Easy setup", "Open an INR account in a few steps."],
-          [
-            ShieldCheck,
-            "Email verification",
-            "Verify your email with a one-time code.",
-          ],
-          [ChartSpline, "Plan ahead", "Compare EMI and SIP projections."],
-        ].map(([Icon, title, desc]) => (
-          <div className="flex gap-4" key={title}>
-            <i>
-              <Icon />
-            </i>
-            <div>
-              <strong>{title}</strong>
-              <p>{desc}</p>
-            </div>
-          </div>
-        ))}
-      </section>
-      {!user && <Explore />}
-      <footer>
-        <Notice />
-      </footer>
+          {Array.from({ length: 42 }, (_, i) => {
+            const a = i * 2.4,
+              r = 130 + ((i * 37) % 77);
+            return (
+              <path
+                key={i}
+                transform={
+                  "translate(" +
+                  (250 + r * Math.cos(a)) +
+                  " " +
+                  (250 + r * Math.sin(a)) +
+                  ") scale(" +
+                  (i % 6 === 0 ? 1.35 : 0.28 + (i % 4) * 0.1) +
+                  ")"
+                }
+                d="M0-7Q1-1 7 0Q1 1 0 7Q-1 1-7 0Q-1-1 0-7"
+                fill="currentColor"
+              />
+            );
+          })}
+        </g>
+      </svg>
     </div>
   );
 }

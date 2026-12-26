@@ -1,0 +1,15 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "identifier": "urn:air:vaultura:public-guide",
+      "displayName": "Vaultura public calculators",
+      "type": "application/agent-skills+md",
+      "url": "/calculators/SKILL.md",
+      "representativeQueries": [
+        "How can I project monthly investment growth?",
+        "Where can I estimate my loan payments?"
+      ]
+    }
+  ]
+}
