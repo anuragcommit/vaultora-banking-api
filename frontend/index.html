@@ -1,6 +1,21 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        let mode;
+        try { mode = localStorage.getItem("appearance"); } catch {}
+        if (mode === "light" || mode === "dark") root.dataset.preference = mode;
+        root.classList.toggle("dark", root.dataset.preference
+          ? mode === "dark"
+          : matchMedia("(prefers-color-scheme: dark)").matches);
+      })();
+    </script>
+    <style>
+      :root { color-scheme: light; background: #edf4fa }
+      :root.dark { color-scheme: dark; background: #081322 }
+    </style>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link

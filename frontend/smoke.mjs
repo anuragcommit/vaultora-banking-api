@@ -12,6 +12,14 @@ try {
   page.setDefaultTimeout(4000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    window.clips = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      window.clips.push(Math.round(this.buffer.duration * 100));
+      return start.apply(this, args);
+    };
+  });
   let sends = 0;
   let application,
     expired = false;
@@ -193,9 +201,10 @@ try {
       else if (width >= 1366) assert(size[1] <= height);
     };
     await page.setViewportSize({ width, height });
+    if (width === 1366) await page.emulateMedia({ colorScheme: "dark" });
     await page.goto("http://127.0.0.1:4188");
     await page.locator("h1").waitFor();
-    const check = async () =>
+    const checkLayout = async () =>
       assert(
         await page.evaluate(() => {
           if (document.documentElement.scrollWidth > innerWidth)
@@ -215,6 +224,24 @@ try {
           return true;
         }),
       );
+    const toggle = page.getByRole("switch", { name: "Dark mode" });
+    if (width === 1366) {
+      assert.equal(await toggle.isChecked(), true);
+      await page.emulateMedia({ colorScheme: "light" });
+      await page.waitForFunction(() => !document.documentElement.classList.contains("dark"));
+    }
+    const check = async () => {
+      if (!(await toggle.isVisible())) return checkLayout();
+      for (let i = 0; i < 2; i++) {
+        const before = await toggle.isChecked();
+        await toggle.evaluate(button => button.click());
+        await page.waitForFunction(dark =>
+          document.documentElement.classList.contains("dark") === dark &&
+          localStorage.appearance === (dark ? "dark" : "light"), !before);
+        assert.equal(await toggle.isChecked(), !before);
+        await checkLayout();
+      }
+    };
     await check();
     await page.locator("#features").waitFor();
     await fit("Home");
@@ -302,11 +329,12 @@ try {
         ) < 0.05,
     );
     assert.equal(checks, 0);
-    const toggle = page.getByRole("switch");
     const dark = await toggle.isChecked();
     await toggle.click();
     assert.equal(await toggle.isChecked(), !dark);
     await toggle.locator(dark ? ".lucide-sun" : ".lucide-moon").waitFor();
+    await page.reload();
+    assert.equal(await toggle.isChecked(), !dark);
     await page.locator('header a[href="/register"]').click();
     await page.fill("#name", "Test");
     for (const signup of [true, false]) {
@@ -319,6 +347,30 @@ try {
         await page.fill("#otp", "123456");
         await check();
       }
+      if (!signup && width === 1366) {
+        const puppy = page.locator(".vaulty");
+        await puppy.waitFor();
+        await puppy.hover();
+        await page.mouse.move(30, 50, { steps: 10 });
+        assert.deepEqual(await page.evaluate(() => window.clips), []);
+        for (let i = 1; i <= 10; i++) {
+          await puppy.click();
+          await page.waitForFunction(n => window.clips.length >= n, i);
+        }
+        assert.equal(await page.inputValue("#password"), "example");
+        assert.equal(await page.inputValue("#email"), "test@example.invalid");
+        const loginPath = "**/api/users/login";
+        await page.route(loginPath, route => route.fulfill({
+          status: 401, json: { message: "Invalid credentials" },
+        }));
+        for (let i = 1; i <= 5; i++) {
+          await page.locator("form .btn").click();
+          await page.waitForFunction(n => window.clips.length >= n, 10 + i);
+        }
+        await page.unroute(loginPath);
+        assert.deepEqual(await page.evaluate(() => window.clips),
+          [...Array(10).fill(62), ...Array(5).fill(25)]);
+      }
       if (width >= 1366)
         await page.waitForFunction(
           () => document.documentElement.scrollHeight <= innerHeight,
@@ -327,6 +379,7 @@ try {
       await page.waitForURL("**/" + (signup ? "login" : "accounts"));
     }
     await check();
+    assert.equal(await toggle.isChecked(), !dark);
     const emi = page.getByRole("region", { name: "EMI calculator" });
     const sip = page.getByRole("region", { name: "SIP calculator" });
     await page.locator(".dashboard-title").waitFor();
@@ -335,6 +388,7 @@ try {
     assert.equal(await page.title(), "Accounts | Vaultora");
     await page.locator('nav a[href="/calculators"]').click();
     await sip.waitFor();
+    await check();
     assert.equal(await sip.locator("output").innerText(), "₹11,61,695");
     assert.equal(
       await sip.locator(".estimate b").last().innerText(),
@@ -439,6 +493,7 @@ try {
     await page.locator(".receipt").waitFor();
     assert.notEqual(keys[2], keys[0]);
     await page.getByText("View activity").click();
+    await check();
     await page.locator(".movement").first().click();
     await click("Close");
     await nav("accounts");
@@ -511,6 +566,7 @@ try {
     assert.equal(checks, 4);
     await page.getByText("Forgot password?").click();
     await page.locator(".recovery").waitFor();
+    assert.equal(await toggle.isChecked(), !dark);
     await page.fill("#email", "mock@example.invalid");
     await click("Send code");
     await page.fill("#reset-code", "123456");
@@ -568,6 +624,7 @@ try {
     await page.getByText("Initial funding", { exact: true }).click();
     await page.fill("#receiver", "b".repeat(24));
     await page.fill("#amount", "1000");
+    await check();
     await click("Review funding");
     await click("Confirm");
     await page.locator(".receipt").waitFor();

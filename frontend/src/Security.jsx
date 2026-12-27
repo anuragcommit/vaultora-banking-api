@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { LockKeyhole, Mail, ShieldCheck, CircleCheck } from "lucide-react";
 import { toast } from "sonner";
 import { Field } from "./Public";
-import { Brand, Toggle, Footer } from "./ui";
+import { Brand, ThemeToggle, Footer } from "./ui";
 import { useSession } from "./store";
 import {
   changePassword,
@@ -128,7 +128,7 @@ export function Recovery() {
     <div className="public auth-page">
       <header>
         <Brand />
-        <Toggle />
+        <ThemeToggle />
       </header>
       <section className="recovery">
         <div className="panel stack">

@@ -2,8 +2,6 @@
 export function puppyMotion(now, sound, celebrate = false) {
   let last = now,
     stage = 0,
-    lastBark = -Infinity,
-    previousAttempt = 0,
     mood = "idle",
     hovered = false;
   let state = { name: "idle", start: now, priority: 0 };
@@ -28,7 +26,6 @@ export function puppyMotion(now, sound, celebrate = false) {
     if (["rest", "settle"].includes(state.name))
       enter("wake", time, 4, 2650, finish);
     else if (state.name === "walk") enter("return", time, 2, 950, finish);
-    else if (state.name === "alert") normal(time);
   }
   if (celebrate) enter("celebrate", now, 6);
   return {
@@ -39,8 +36,6 @@ export function puppyMotion(now, sound, celebrate = false) {
     },
     play(time, kind) {
       if (kind === "switch") {
-        previousAttempt = 0;
-        lastBark = -Infinity;
         mood = "idle";
         last = time;
         stage = 0;
@@ -56,38 +51,17 @@ export function puppyMotion(now, sound, celebrate = false) {
         hovered = true;
         if (state.priority === 0 && state.name === "idle" && time - last < 5000)
           enter("curious", time, 3, 650, finish);
-      } else if (state.priority < 3 || state.name === "curious") {
+      } else if (kind === "click" && !celebrate) {
         activity(time);
-        if (state.priority < 4) {
-          enter("wave", time, 3, 720, finish);
-          sound.play(1);
-        }
+        enter("wave", time, 6, 720, finish);
+        sound.play("playful");
       }
     },
-    fail(n, time) {
-      if (!n) {
-        previousAttempt = 0;
-        lastBark = -Infinity;
-        if (state.priority === 6 || state.name === "alert") finish(time);
-        return;
-      }
-      if (n <= previousAttempt) return;
-      previousAttempt = n;
+    fail(time) {
       last = time;
       stage = 0;
-      if (n < 3) {
-        enter(n === 1 ? "suspicious" : "guard", time, 6, 1850, finish);
-        return;
-      }
-      if (time - lastBark < 4000) return;
-      lastBark = time;
-      const count = n === 3 ? 2 : 1;
-      enter("barking", time, 6, count * 390 + 140, (t) => {
-        enter("alert", t, 0);
-        privacy(t);
-      });
-      state.count = count;
-      sound.play(count);
+      enter("barking", time, 6, 540, finish);
+      sound.play("bark");
     },
     tick(time) {
       if (time >= state.end) state.done?.(time);
@@ -107,7 +81,6 @@ export function puppyMotion(now, sound, celebrate = false) {
       return {
         name: state.name,
         age: (time - state.start) / 1000,
-        count: state.count,
         mood,
       };
     },

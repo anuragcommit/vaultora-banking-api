@@ -3,7 +3,7 @@ import Portrait from "./Portrait";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { Menu, X, ArrowRight, ArrowDown, ArrowUpRight } from "lucide-react";
-import { Brand, Toggle, Footer } from "./ui";
+import { Brand, ThemeToggle, Footer } from "./ui";
 import Art from "./Art";
 import "./marketing.css";
 
@@ -78,7 +78,7 @@ export function PublicShell() {
             {links}
           </div>
           <div className="bar-actions">
-            <Toggle />
+            <ThemeToggle />
             <Link className="signin" to="/login">
               Sign in
             </Link>

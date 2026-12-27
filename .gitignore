@@ -22,3 +22,13 @@ Thumbs.db
 # Editor
 .vscode/
 .idea/
+
+
+# AI agent context files
+AGENTS.md
+GEMINI.md
+PROJECT_CONTEXT.md
+PROGRESS.md
+TASKS.md
+BACKEND_REQUIREMENTS.md
+.agents/rules/project-context.md

@@ -249,7 +249,7 @@ export function puppyModel(canvas) {
     velocity = 0,
     previous = "",
     returnFrom = 0;
-  function render({ name: m, age: a, mood, count }, t, dt, x, y, limits) {
+  function render({ name: m, age: a, mood }, t, dt, x, y, limits) {
     const follow = (key, value, speed = 10) =>
       (cache[key] = T.MathUtils.damp(cache[key] ?? 0, value, speed, dt));
     if (previous !== m) {
@@ -260,9 +260,7 @@ export function puppyModel(canvas) {
       back = m === "return",
       wake = m === "wake",
       rest = m === "rest",
-      bark = m === "barking" || m === "wave",
-      guard = m === "guard",
-      alert = guard || bark || m === "suspicious" || m === "alert";
+      bark = m === "barking";
     const target = walk
       ? a < 1
         ? limits.left * ramp(a)
@@ -289,13 +287,13 @@ export function puppyModel(canvas) {
       8,
     );
     const jump = ["jump", "hop", "celebrate"].includes(m),
-      happy = m === "celebrate";
+      happy = m === "celebrate" || m === "wave";
     const jumpTime = m === "hop" ? a * 1.55 : a;
     const up = jump ? arc((jumpTime - 0.12) / 0.53) : 0;
     const squash = jump
       ? arc(jumpTime / 0.13) + arc((jumpTime - 0.65) / 0.19)
       : 0;
-    const beat = bark && a < (count ?? 1) * 0.39 ? arc((a % 0.39) / 0.185) : 0;
+    const beat = bark ? arc((a - 0.035) / 0.155) : 0;
     const down = rest
       ? 1
       : m === "settle"
@@ -305,7 +303,7 @@ export function puppyModel(canvas) {
           : 0;
     const stretch = wake ? arc((a - 1.18) / 1.08) : 0;
     const lying = follow("lie", down, 19);
-    const bow = follow("bow", guard ? 0.31 : 0);
+    const bow = follow("bow", bark ? 0.31 : 0);
     const sniff = walk ? arc((a - 2.65) / 1.08) + arc((a - 7.2) / 1.12) : 0;
     const tracking = m === "idle" || m === "curious";
     const look = tracking ? (mood === "email" ? -0.57 : x) : 0;
@@ -323,7 +321,7 @@ export function puppyModel(canvas) {
           ? 0.88
           : wake && a > 1.8
             ? 0.65
-            : alert || rest
+            : bark || rest
               ? 0
               : 0.12,
     );
@@ -355,7 +353,7 @@ export function puppyModel(canvas) {
     );
     head.rotation.z = follow(
       "tilt",
-      m === "curious" || m === "suspicious"
+      m === "curious" || m === "wave"
         ? 0.23
         : lying * 0.18 + sin(t * 1.65) * 0.035,
     );
@@ -371,8 +369,8 @@ export function puppyModel(canvas) {
           "ear" + i,
           0.335 +
             0.56 * droop -
-            (alert ? 0.185 : 0) +
-            0.19 * beat +
+            (bark ? 0.185 : 0) +
+            0.05 * beat +
             sin(t * 2.2 + i) * 0.04,
           12,
         );
@@ -383,13 +381,13 @@ export function puppyModel(canvas) {
           : m === "settle"
             ? ramp((a - 1.3) / 0.75)
             : blink;
-      eyes[i].scale.y = 0.8 * max(0.065, 1 - closed - (guard ? 0.13 : 0));
+      eyes[i].scale.y = 0.8 * max(0.065, 1 - closed - (bark ? 0.13 : 0));
       eyes[i].userData.pupil.position.x = follow("gaze" + i, look * 0.051, 32);
-      brows[i].rotation.z = s * (guard ? 0.46 : -0.15);
+      brows[i].rotation.z = s * (bark ? 0.46 : -0.15);
     }
     tail.forEach((bone, i) => {
       bone.rotation.y = i ? -0.13 + wag * 0.15 * sin(16 * t - i * 0.32) : -0.75;
-      bone.rotation.x = i ? 0.18 : guard ? 0.6 : -0.41;
+      bone.rotation.x = i ? 0.18 : bark ? 0.6 : -0.41;
     });
     for (const { s, front, upper, shin, foot, leg } of legs) {
       const cycle = phase + (front ? PI : 0) + (s === 1 ? PI : 0);

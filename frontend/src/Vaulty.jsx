@@ -1,17 +1,18 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { puppyMotion } from "./puppyMotion";
 import { puppyModel } from "./puppyModel";
-import clip from "./assets/vaulty.wav";
+import playful from "./assets/puppy-play.wav";
+import bark from "./assets/vaulty.wav";
 
 function soundPlayer() {
   let context,
     ready,
     generation = 0,
-    sources = [];
+    source = null;
   function stop() {
     generation++;
-    sources.forEach((s) => s.stop());
-    sources = [];
+    source?.stop();
+    source = null;
   }
   return {
     unlock() {
@@ -19,21 +20,21 @@ function soundPlayer() {
       try {
         if (!context) {
           context = new window.AudioContext();
-          ready = fetch(clip)
+          const decode = (clip) => fetch(clip)
             .then((r) => r.arrayBuffer())
             .then((b) => context.decodeAudioData(b))
-
-            .catch(() => {});
+            .catch(() => null);
+          ready = { bark: decode(bark), playful: decode(playful) };
         }
         if (context.state === "suspended") context.resume().catch(() => {});
       } catch {
         /* Audio is optional. */
       }
     },
-    async play(n) {
+    async play(kind) {
       stop();
       const request = generation;
-      const buffer = await ready;
+      const buffer = await ready?.[kind];
       if (
         request !== generation ||
         !buffer ||
@@ -41,21 +42,12 @@ function soundPlayer() {
         document.hidden
       )
         return;
-      for (let i = 0; i < n; i++) {
-        const source = context.createBufferSource(),
-          gain = context.createGain();
-        source.buffer = buffer;
-        gain.gain.value = 0.46;
-        source.playbackRate.value = i ? 0.93 : 1;
-        source.connect(gain).connect(context.destination);
-        source.start(context.currentTime + 0.028 + i * 0.39);
-        sources.push(source);
-        source.onended = () => {
-          source.disconnect();
-          gain.disconnect();
-          sources = sources.filter((s) => s !== source);
-        };
-      }
+      source = context.createBufferSource();
+      const gain = context.createGain();
+      source.buffer = buffer;
+      gain.gain.value = 0.46;
+      source.connect(gain).connect(context.destination);
+      source.start();
     },
     stop,
     dispose() {
@@ -172,7 +164,7 @@ export default function Vaulty({
         y = Math.tanh((e.clientY - r.top - r.height / 2) / 180);
       }
     }
-    if (commands) commands.current = (n) => motion.fail(n, now());
+    if (commands) commands.current = () => motion.fail(now());
     const events = [
       "pointermove",
       "pointerdown",

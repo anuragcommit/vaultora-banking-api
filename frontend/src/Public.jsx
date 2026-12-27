@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState, useRef } from "react";
 import { toast } from "sonner";
-import { Brand, Toggle, Footer } from "./ui";
+import { Brand, ThemeToggle, Footer } from "./ui";
 import "./access.css";
 import { Constellation } from "./Landing";
 import { lazy, Suspense } from "react";
@@ -87,7 +87,7 @@ export default function Auth() {
     <div className={"public auth-page access" + (signup ? " joining" : "")}>
       <header>
         <Brand />
-        <Toggle />
+        <ThemeToggle />
       </header>
       <section className="auth">
         <div className="access-brand">
@@ -120,14 +120,6 @@ export default function Auth() {
   );
 }
 function Credentials({ signup, react, leaving, commands }) {
-  const attempts = useRef(0);
-  const revision = useRef(0);
-  useEffect(
-    () => () => {
-      revision.current++;
-    },
-    [],
-  );
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const navigate = useNavigate(),
@@ -170,24 +162,20 @@ function Credentials({ signup, react, leaving, commands }) {
       return requestCode(credentials.email);
     setBusy(true);
     setError("");
-    const submitted = revision.current;
     try {
       const result = signup
         ? await register({ ...credentials, otp, name: name.trim() })
         : await login(credentials);
-      attempts.current = 0;
       if (!signup) signIn(result.data);
       toast.success(result.message);
       navigate(signup ? "/login" : "/accounts", { replace: true });
     } catch (err) {
       if (
         !signup &&
-        submitted === revision.current &&
         err.response?.status === 401 &&
         err.response.data?.message === "Invalid credentials"
       ) {
-        attempts.current++;
-        commands.current?.(attempts.current);
+        commands.current?.();
       } else react("error");
       setError(errorText(err));
     } finally {
@@ -216,9 +204,6 @@ function Credentials({ signup, react, leaving, commands }) {
       onSubmit={submit}
       onChange={(e) => {
         if (e.target.name === "email") {
-          revision.current++;
-          attempts.current = 0;
-          commands.current?.(0);
           setSentTo("");
         }
       }}

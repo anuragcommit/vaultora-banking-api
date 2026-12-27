@@ -27,21 +27,22 @@ export const useSession = create((set) => ({
   setEligibility: (eligibility) => set({ eligibility }),
 }));
 const media = matchMedia("(prefers-color-scheme: dark)");
-export const useTheme = create((set) => ({
-  mode: localStorage.getItem("appearance") || "system",
-  system: media.matches,
-  setMode: (mode) => {
-    localStorage.setItem("appearance", mode);
-    set({ mode });
+const root = document.documentElement;
+const useAppearance = create((set) => ({
+  dark: root.classList.contains("dark"),
+  toggle: () => {
+    const dark = !useAppearance.getState().dark;
+    root.dataset.preference = dark ? "dark" : "light";
+    try { localStorage.setItem("appearance", root.dataset.preference); } catch {}
+    set({ dark });
   },
 }));
-media.addEventListener("change", (e) =>
-  useTheme.setState({ system: e.matches }),
-);
-export function useDark() {
-  const { mode, system } = useTheme();
-  return mode === "system" ? system : mode === "dark";
-}
+useAppearance.subscribe(({ dark }) => root.classList.toggle("dark", dark));
+media.addEventListener("change", ({ matches }) => {
+  if (!root.dataset.preference) useAppearance.setState({ dark: matches });
+});
+export const useDark = () => useAppearance((state) => state.dark);
+export const useToggleTheme = () => useAppearance((state) => state.toggle);
 
 export const useDisplay = create((set) => ({
   privacy: false,

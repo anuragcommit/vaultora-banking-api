@@ -1,3 +1,4 @@
+import { ThemeToggle } from "./ui";
 import {
   AccountStatus,
   canSend,
@@ -37,7 +38,7 @@ import {
 
 import { Brand, Footer } from "./ui";
 import { Create, AccountCard } from "./Opening";
-import { useSession, useTheme, useDisplay } from "./store";
+import { useSession, useDisplay } from "./store";
 const pages = [
   ["accounts", "Accounts", Wallet],
   ["transactions", "Activity", ArrowLeftRight],
@@ -48,7 +49,6 @@ const pages = [
 export function Bank() {
   const user = useSession((s) => s.user);
   const { privacy, setPrivacy } = useDisplay();
-  const { mode, setMode } = useTheme();
   const menu = useRef(null);
   useEffect(() => {
     if (user && useSession.getState().accountState === "idle")
@@ -81,18 +81,7 @@ export function Bank() {
           >
             {privacy ? <EyeOff /> : <Eye />}
           </button>
-          <select
-            className="theme-choice"
-            aria-label="Theme"
-            value={mode}
-            onChange={(e) => setMode(e.target.value)}
-          >
-            {["system", "light", "dark"].map((m) => (
-              <option value={m} key={m}>
-                {m}
-              </option>
-            ))}
-          </select>
+          <ThemeToggle />
           <details
             ref={menu}
             className="profile-menu"

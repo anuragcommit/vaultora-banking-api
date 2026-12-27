@@ -109,7 +109,7 @@ function App() {
     dark = useDark(),
     user = useSession((s) => s.user);
   return (
-    <div className={dark ? "app dark" : "app"}>
+    <div className="app">
       <title>
         {(titles[location.pathname.toLowerCase().replace(/\/$/, "") || "/"] ||
           "Page not found") + " | Vaultora"}

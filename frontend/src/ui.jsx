@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Sun, Moon } from "lucide-react";
-import { useDark, useTheme } from "./store";
+import { useDark, useToggleTheme } from "./store";
 export function Brand({ to = "/" }) {
   return (
     <Link
@@ -12,16 +12,17 @@ export function Brand({ to = "/" }) {
     </Link>
   );
 }
-export function Toggle() {
+export function ThemeToggle() {
   const dark = useDark(),
-    set = useTheme((s) => s.setMode);
+    toggle = useToggleTheme();
   return (
     <button
       className="theme-switch"
       role="switch"
       aria-checked={dark}
       aria-label="Dark mode"
-      onClick={() => set(dark ? "light" : "dark")}
+      type="button"
+      onClick={toggle}
     >
       <span>
         {dark ? <Moon fill="currentColor" /> : <Sun fill="currentColor" />}
