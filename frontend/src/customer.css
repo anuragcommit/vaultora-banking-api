@@ -52,13 +52,13 @@
   font-variant-numeric: tabular-nums;
 }
 .flow-values div:first-child strong {
-  color: var(--accent);
+  color: var(--credit);
 }
 .flow-values div:nth-child(2) strong {
-  color: #b42339;
+  color: var(--debit);
 }
 .dark .flow-values div:nth-child(2) strong {
-  color: #ff919e;
+  color: var(--debit);
 }
 .flow-dates label {
   flex: 1;
@@ -94,17 +94,17 @@
 .cash-bars span {
   width: 40%;
   max-width: 23px;
-  background: #05845f;
+  background: var(--credit);
   border-radius: 4px 4px 0 0;
 }
 .cash-bars span[data-type="Debit"] {
-  background: #d33950;
+  background: var(--debit);
 }
 .dark .cash-bars span {
-  background: #34d399;
+  background: var(--credit);
 }
 .dark .cash-bars span[data-type="Debit"] {
-  background: #ff8193;
+  background: var(--debit);
 }
 .flow-none {
   padding: 12px;

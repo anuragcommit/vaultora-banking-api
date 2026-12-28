@@ -146,7 +146,10 @@ const loginUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Email and Password is required");
     }
 
-    const user = await User.findOne({ email }).select("+password +systemUser");
+        const sanitizedEmail = normalizeEmail(email);
+
+
+    const user = await User.findOne({ email: sanitizedEmail }).select("+password +systemUser");
     if (!user) {
         throw new ApiError(401, "Invalid credentials");
     }
@@ -160,7 +163,7 @@ const loginUser = asyncHandler(async (req, res) => {
         userId: user._id,
         systemUser: user.systemUser === true,
         createdAt: user.createdAt,
-        email: user.email,
+        email: sanitizedEmail,
         name: user.name,
     }
 

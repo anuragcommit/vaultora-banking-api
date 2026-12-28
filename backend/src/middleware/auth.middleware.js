@@ -6,7 +6,7 @@ import { asyncHandler } from "../utils/asynchandler.js";
 
 const jwtVerify = asyncHandler(async (req, res, next) => {
 
-    const token = req.cookies?.token || req.headers.authorization?.slice(" ")[1];
+    const token = req.cookies?.token || req.headers.authorization?.split(" ")[1];
 
     if (!token) {
         throw new ApiError(401, "Please authenticate first");

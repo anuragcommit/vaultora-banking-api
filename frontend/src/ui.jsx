@@ -1,3 +1,4 @@
+import VaultoraLogo from "./Art";
 import { Link } from "react-router-dom";
 import { Sun, Moon } from "lucide-react";
 import { useDark, useToggleTheme } from "./store";
@@ -7,7 +8,7 @@ export function Brand({ to = "/" }) {
       to={to}
       className="flex items-center gap-2 text-2xl font-bold tracking-tight"
     >
-      <img width="35" height="35" src="/mark.svg" alt="" />
+      <VaultoraLogo />
       Vaultora
     </Link>
   );

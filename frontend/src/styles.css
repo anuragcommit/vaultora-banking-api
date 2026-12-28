@@ -7,15 +7,46 @@
     format("woff2");
 }
 :root {
-  --bg: #edf4fa;
-  --card: white;
-  --ink: #0b1930;
-  --muted: #53667a;
-  --accent: #047857;
-  --border: #dbe4ea;
-  --tint: #ddf8ef;
-  --button: #047857;
-  --on: white;
+  --background: #f0f7fc;
+  --surface: #ffffff;
+  --heading: #0b1f3a;
+  --text-secondary: #52647a;
+  --primary: #006d68;
+  --accent: #2563eb;
+  --credit: #047857;
+  --debit: #b93845;
+  --border: #dce7ef;
+  --bg: var(--background);
+  --card: var(--surface);
+  --ink: var(--heading);
+  --muted: var(--text-secondary);
+  --button: var(--primary);
+  --on: var(--surface);
+  --tint: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  --ambient:
+    radial-gradient(
+      ellipse at 78% 46%,
+      color-mix(in srgb, var(--primary) 14%, transparent),
+      transparent 48%
+    ),
+    linear-gradient(
+      125deg,
+      var(--surface),
+      var(--background) 52%,
+      color-mix(in srgb, var(--accent) 9%, var(--background))
+    );
+}
+:root.dark {
+  --background: #081522;
+  --surface: #102336;
+  --heading: #f0f6fc;
+  --text-secondary: #a8bace;
+  --primary: #5eead4;
+  --accent: #7db7fa;
+  --credit: #6ee7b7;
+  --debit: #fda4af;
+  --border: #233b50;
+  --on: var(--background);
 }
 .app {
   background: var(--bg);
@@ -25,17 +56,6 @@
     16px/1.55 "Inter Variable",
     sans-serif;
   overflow-wrap: anywhere;
-}
-:root.dark {
-  --bg: #081322;
-  --card: #101f32;
-  --ink: #f4f9ff;
-  --muted: #abc0d2;
-  --accent: #39e6b1;
-  --border: #23384b;
-  --tint: #103933;
-  --button: #36dfaa;
-  --on: #062423;
 }
 button,
 a {
@@ -51,7 +71,7 @@ a:hover {
   opacity: 0.84;
 }
 :focus-visible {
-  outline: 3px solid #0db991;
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 .lucide {
@@ -127,7 +147,7 @@ header .btn {
 }
 .art {
   width: 100%;
-  background: radial-gradient(ellipse, #11cfa550, transparent 69%);
+  height: auto;
 }
 .eyebrow {
   display: flex;
@@ -238,10 +258,10 @@ input {
   border: none;
 }
 [role="alert"] {
-  color: #be123c;
+  color: var(--debit);
 }
 .dark [role="alert"] {
-  color: #fda4af;
+  color: var(--debit);
 }
 .bank {
   display: grid;
@@ -401,11 +421,7 @@ main {
 .auth form {
   grid-template-columns: minmax(0, 1fr);
 }
-:root:not(.dark) .app {
-  background:
-    radial-gradient(ellipse at 85% 8%, #c5f4e6, transparent 48%),
-    linear-gradient(125deg, #e1ebfa, #f6faff 60%, #e2eff6);
-}
+
 :root:not(.dark) .app :is(.panel, .features, .overview) {
   box-shadow:
     0 14px 32px -14px #16496a40,
@@ -429,7 +445,7 @@ main {
   flex: none;
   padding: 3px;
   border-radius: 30px;
-  background: #88cff5;
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
   transition: background-color 250ms ease;
   box-shadow: inset 0 2px 5px #14375340;
 }
@@ -439,16 +455,20 @@ main {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #fff8d4;
-  color: #a55500;
+  background: var(--surface);
+  color: var(--primary);
   box-shadow: 0 2px 5px #17294340;
-  transition: transform 250ms ease, background-color 250ms ease;
+  transition:
+    transform 250ms ease,
+    background-color 250ms ease;
 }
-.dark .theme-switch { background: #394979; }
+.dark .theme-switch {
+  background: color-mix(in srgb, var(--primary) 35%, var(--surface));
+}
 .dark .theme-switch span {
   transform: translateX(30px);
-  background: #e4ecff;
-  color: #384885;
+  background: var(--surface);
+  color: var(--accent);
 }
 .overview {
   background:
@@ -595,7 +615,7 @@ main {
   cursor: pointer;
 }
 .preview input {
-  accent-color: #38eab5;
+  accent-color: var(--primary);
   margin: 6px 0;
 }
 .preview input:focus-visible,
@@ -667,7 +687,7 @@ nav a:hover {
 }
 .balance select,
 .balance button {
-  background: #12364c;
+  background: color-mix(in srgb, currentColor 12%, transparent);
   border-radius: 8px;
   padding: 6px;
 }
@@ -1166,8 +1186,8 @@ nav a:hover {
   color: var(--accent);
 }
 .badge[data-status="FROZEN"] {
-  background: #fef3c7;
-  color: #854d0e;
+  background: color-mix(in srgb,var(--debit) 10%,var(--surface));
+  color: var(--debit);
 }
 .balance .badge[data-status="CLOSED"] {
   color: var(--muted);
@@ -1411,10 +1431,10 @@ nav a:hover {
   color: var(--accent);
 }
 .profile-links .exit {
-  color: #c43848;
+  color: var(--debit);
 }
 .dark .profile-links .exit {
-  color: #ffa0ad;
+  color: var(--debit);
 }
 .password-dialog {
   max-height: 94dvh;
@@ -1601,14 +1621,6 @@ nav a:hover {
 }
 
 /* Dashboard */
-.bank aside {
-  background:
-    radial-gradient(ellipse at 0 100%, #10393d, transparent 55%), #0b192d;
-}
-.bank nav a.active {
-  background: #38e5b61c;
-  color: #64efc8;
-}
 .dashboard-title h1 {
   font-size: clamp(25px, 2.2vw, 32px);
   line-height: 1.25;
@@ -1648,7 +1660,7 @@ nav a:hover {
   border: 1px solid #ffffff38;
 }
 .workspace .balance .identifier button {
-  background: #09233f99;
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .workspace .shortcut {
   justify-content: center;
@@ -1804,15 +1816,209 @@ nav a:hover {
   }
 }
 
-:root:not(.dark) .bank aside {
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Shared practice and account controls */
+.fields,
+.practice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr));
+  gap: 16px;
+}
+.practice {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.fields label,
+.sandbox label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.fields :is(input, select),
+.sandbox label :is(input, select) {
+  display: block;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--ink);
+  width: 100%;
+  min-width: 0;
+}
+:is(.marketing,.sandbox) .actions,
+.demo-head,
+.footlinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-weight: 600;
+}
+:is(.marketing,.sandbox) .actions {
+  margin-block: 24px;
+}
+.footlinks {
+  text-transform: capitalize;
+  justify-content: center;
+  font-size: 14px;
+}
+.demo-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--card);
+  padding: 12px 5%;
+  border-bottom: 1px solid var(--border);
+}
+.demo-head strong {
+  margin-right: auto;
+  color: var(--primary);
+}
+.sandbox main {
+  width: min(1080px, 92%);
+  margin: auto;
+}
+.sandbox .actions {
+  justify-content: flex-end;
+}
+.sandbox h1 {
+  font-size: clamp(28px, 4vw, 44px);
+  font-weight: 700;
+}
+.sandbox h2,
+.marketing .tools h2 {
+  font-size: 24px;
+  font-weight: 700;
+}
+.sandbox .pick {
+  border: 1px solid var(--border);
+  padding: 14px;
+  border-radius: 12px;
+}
+.sandbox .pick[aria-pressed="true"] {
+  background: var(--tint);
+  color: var(--primary);
+  border-color: currentColor;
+}
+.sandbox details,
+.prose details,
+.lesson {
+  border-top: 1px solid var(--border);
+  padding-block: 16px;
+  display: block;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.comparison {
+  font-size: 14px;
+  margin-top: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.sandbox,
+.movement,
+.balance,
+.receipt {
+  font-variant-numeric: tabular-nums;
+}
+:root .bank aside {
   background: var(--card);
   color: var(--ink);
 }
-:root:not(.dark) .bank nav a { color: var(--muted); }
-:root:not(.dark) .bank nav a:is(:hover, .active) {
-  color: var(--accent);
+:root .bank nav a {
+  color: var(--muted);
+}
+:root .bank nav a:is(:hover, .active) {
+  color: var(--primary);
   background: var(--tint);
 }
-:root:not(.dark) .bank aside .exit { color: #b42339; border-color: var(--border); }
-.dark .badge[data-status="FROZEN"] { background: #493817; color: #ffe299; }
-input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+:root .bank aside .exit {
+  color: var(--debit);
+  border-color: var(--border);
+}
+:root .bank nav a.active {
+  box-shadow: inset 3px 0 var(--primary);
+}
+:root .workspace .balance,
+:root .account-card,
+.marketing .sample-card {
+  background:
+    radial-gradient(ellipse at 100% 110%, var(--primary), transparent 62%),
+    linear-gradient(120deg, var(--heading), var(--primary));
+  color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 14px 32px -20px var(--primary);
+}
+:root.dark .workspace .balance,
+:root.dark .account-card,
+.dark .marketing .sample-card {
+  background: linear-gradient(
+    120deg,
+    var(--surface),
+    color-mix(in srgb, var(--primary) 25%, var(--surface))
+  );
+  color: var(--heading);
+}
+.balance .balance-heading,
+.balance .refresh,
+.account-card small,
+.account-card p {
+  color: inherit;
+}
+:root .workspace .balance select {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+[data-sonner-toaster] {
+  --normal-bg: var(--surface) !important;
+  --normal-text: var(--heading) !important;
+  --normal-border: var(--border) !important;
+}
+@media (max-width: 700px) {
+  .practice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .demo-head {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .demo-head a:first-child {
+    font-size: 0;
+    gap: 0;
+  }
+  .sandbox .actions {
+    gap: 10px;
+    font-size: 13px;
+  }
+  .sandbox .btn {
+    padding: 12px;
+  }
+}
+@media print {
+  body:has(.receipt) * {
+    visibility: hidden;
+  }
+  body .receipt,
+  body .receipt * {
+    visibility: visible;
+  }
+  body .receipt button {
+    display: none;
+  }
+  .receipt {
+    position: fixed;
+    inset: 0;
+    background: var(--surface);
+    padding: 24px;
+  }
+}
+
+.planner-control button.accent{min-width:32px;min-height:30px}

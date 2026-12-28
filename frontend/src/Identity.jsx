@@ -179,6 +179,7 @@ export function PasswordAction() {
 }
 
 export function Profile() {
+  const dateStyle = useDisplay((s) => s.dateStyle);
   const { user, update, accounts, accountState } = useSession(),
     privacy = useOutletContext();
   const [editing, edit] = useState(false),
@@ -218,9 +219,7 @@ export function Profile() {
             value={[user.name, user.email].filter(Boolean).length}
           />
         </div>
-        <button disabled className="soon">
-          Change photo · Coming soon
-        </button>
+        <small>Profile photo uploads are unavailable.</small>
         <h3>Personal information</h3>
         {editing && !privacy ? (
           <form className="stack" onSubmit={save}>
@@ -273,17 +272,13 @@ export function Profile() {
         )}
 
         <dl>
-          <dt>Date of birth</dt>
-          <dd>Unavailable</dd>
-          <dt>Gender</dt>
-          <dd>Unavailable</dd>
           <dt>Member since</dt>
           <dd>
             {privacy
               ? "••••"
               : user.createdAt
                 ? new Date(user.createdAt).toLocaleDateString("en-IN", {
-                    dateStyle: "long",
+                    dateStyle,
                     timeZone: "Asia/Kolkata",
                   })
                 : "Unavailable"}
@@ -291,23 +286,11 @@ export function Profile() {
           <dt>Verification</dt>
           <dd>Status unavailable</dd>
         </dl>
-        <h3>Vaultora ID</h3>
-        <p>
-          Coming soon. Your personal handle will help others identify you within
-          Vaultora.
-        </p>
+        <small>Personal Vaultora IDs are unavailable.</small>
         <dl>
           <dt>Customer ID</dt>
           <dd>Unavailable</dd>
         </dl>
-        <div className="row">
-          <button className="soon" disabled>
-            Edit ID · Coming soon
-          </button>
-          <button className="soon" disabled>
-            Copy ID
-          </button>
-        </div>
       </section>
       <div className="stack">
         <section className="panel stack">

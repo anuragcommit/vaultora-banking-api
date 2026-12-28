@@ -1,3 +1,4 @@
+import Compare from "./Compare";
 import { useState } from "react";
 import { PiggyBank, Calculator } from "lucide-react";
 import { Projection, project, money } from "./Projection";
@@ -20,7 +21,7 @@ export function Slider({ label, value, display, onChange, ...limits }) {
         {draft === null ? (
           <button
             className="accent"
-            aria-label={"Edit " + label}
+            aria-label={"Edit " + label + ", " + display}
             onClick={() => edit(String(value))}
           >
             {display}
@@ -144,6 +145,7 @@ export function Planner({ sip, switchMode }) {
           ? "Assumes deposits at the start of each month and monthly compounding. Returns are not guaranteed."
           : "Assumes a fixed rate and monthly repayments. Excludes fees."}
       </p>
+      <Compare {...{ amount, rate, months }} result={sip ? total : emi} />
     </section>
   );
 }

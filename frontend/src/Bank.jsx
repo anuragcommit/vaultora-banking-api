@@ -14,7 +14,7 @@ import { Activity } from "./Payments";
 export { Activity };
 import Flow from "./CashFlow.jsx";
 import "./customer.css";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   useSearchParams,
   useOutletContext,
@@ -128,7 +128,8 @@ function Dashboard({ accounts, user }) {
   const privacy = useOutletContext();
   const { selected, select, receipts, accountState } = useSession();
 
-  const { preferred, hideBalances, display } = useDisplay();
+  const { preferred, hideBalances: defaultHidden, display } = useDisplay();
+  const [hideBalances, hide] = useState(defaultHidden);
   const account =
     accounts.find((a) => a.accountId === selected) ??
     accounts.find((a) =>
@@ -183,7 +184,17 @@ function Dashboard({ accounts, user }) {
                     (account.isPrimary ? " · Primary" : "")
                   : "Your accounts"}
               </span>
-              <Refresh />
+              <div className="flex gap-1">
+                {account && !privacy && (
+                  <button
+                    aria-label={hideBalances ? "Show balance" : "Hide balance"}
+                    onClick={() => hide(!hideBalances)}
+                  >
+                    {hideBalances ? <Eye /> : <EyeOff />}
+                  </button>
+                )}
+                <Refresh />
+              </div>
             </div>
             {account && (
               <>

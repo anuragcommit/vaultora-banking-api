@@ -33,7 +33,9 @@ const useAppearance = create((set) => ({
   toggle: () => {
     const dark = !useAppearance.getState().dark;
     root.dataset.preference = dark ? "dark" : "light";
-    try { localStorage.setItem("appearance", root.dataset.preference); } catch {}
+    try {
+      localStorage.setItem("appearance", root.dataset.preference);
+    } catch {}
     set({ dark });
   },
 }));
@@ -46,6 +48,10 @@ export const useToggleTheme = () => useAppearance((state) => state.toggle);
 
 export const useDisplay = create((set) => ({
   privacy: false,
+  dateStyle:
+    ["long", "medium", "short"].find(
+      (v) => v === localStorage.getItem("vaultora:dateStyle"),
+    ) || "long",
   setPrivacy: (privacy) => set({ privacy }),
   preferred: localStorage.getItem("vaultora:preferred") || "Primary",
   display: localStorage.getItem("vaultora:display") || "Nickname",

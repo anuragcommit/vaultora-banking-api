@@ -9,5 +9,9 @@
 - [Accounts](/#types): Savings and Current accounts.
 - [About Vaultora](/about): Engineering and developer background.
 - [Loan planning](/#planning): Explore monthly investments and loan payments.
-- [Privacy](/#privacy): Verification and sign-in alerts.
+- [Privacy](/privacy) covers storage and data handling. The draft awaits owner review.
+- [Security](/security) describes session and email safety.
+- [Demo](/demo) runs entirely in browser memory.
+- [Learning centre](/learn) offers beginner lessons.
+- [Calculators](/tools) compares illustrative INR scenarios.
 - [Frequently asked questions](/#faq): Account and calculator guidance.

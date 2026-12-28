@@ -1,15 +1,13 @@
-import photograph from "./assets/green_shirt.webp";
-import Portrait from "./Portrait";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { Menu, X, ArrowRight, ArrowDown, ArrowUpRight } from "lucide-react";
+import { Menu, X, ArrowRight, ArrowUpRight } from "lucide-react";
 import { Brand, ThemeToggle, Footer } from "./ui";
-import Art from "./Art";
+import VaultoraLogo from "./Art";
 import "./marketing.css";
 
 const Story = lazy(() => import("./Story"));
 const sections = [
-  ["Features", "features"],
+  ["Explore", "features"],
   ["Accounts", "types"],
   ["Calculators", "planning"],
 ];
@@ -57,7 +55,8 @@ export function PublicShell() {
           {name}
         </Link>
       ))}
-      <Link to="/about">About Us</Link>
+      <Link to="/learn">Learn</Link>
+      <Link to="/about">Our Story</Link>
     </>
   );
   return (
@@ -106,7 +105,22 @@ export function PublicShell() {
       <Footer>
         <div className="wrap foot">
           <Brand />
-          <div className="site-links">{links}</div>
+          <div className="footlinks">
+            {[
+              "about",
+              "learn",
+              "demo",
+              "help",
+              "security",
+              "privacy",
+              "terms",
+              "contact",
+            ].map((page) => (
+              <Link key={page} to={"/" + page}>
+                {page === "about" ? "Our Story" : page}
+              </Link>
+            ))}
+          </div>
           <Social />
         </div>
       </Footer>
@@ -160,24 +174,29 @@ function Hero() {
       <div className="intro-stage">
         <div className="wrap intro-grid">
           <div className="intro-copy">
-            <span className="kicker">The banking simulation</span>
+            <span className="kicker">
+              Explore banking. Understand finance. Build confidence.
+            </span>
             <h1>
               Your money.
               <br />
               <em>Your control.</em>
             </h1>
             <p>
-              Open an INR account, send a simulated transfer and plan for
-              tomorrow. Learn how banking works without using real money.
+              Explore digital banking, manage simulated accounts and understand
+              financial decisions in an interactive environment.
             </p>
             <div className="intro-actions">
-              <Link to="/register" className="btn">
-                Create account <ArrowRight />
+              <Link to="/demo" className="btn">
+                Try the demo <ArrowRight />
               </Link>
-              <Link to="/#features">
-                Explore features <ArrowDown />
+              <Link to="/register">
+                Create account <ArrowUpRight />
               </Link>
             </div>
+            <small className="block mt-4">
+              Educational banking simulation · No real funds involved
+            </small>
           </div>
           <div className="signature" aria-hidden="true">
             <Constellation />
@@ -205,60 +224,23 @@ export function Landing() {
   );
 }
 
-export function Developer({ full = false }) {
+export function Developer() {
   return (
-    <section className={full ? "developer about-developer" : "developer"}>
+    <section className="developer">
       <div className="wrap split-story">
         <div>
-          <span className="kicker">Behind Vaultora</span>
-          <div className="developer-name">
-            {!full && <Portrait />}
-            <h2>Anurag Singh</h2>
-          </div>
-          <p>Backend Developer</p>
+          <span className="kicker">The creator</span>
+          <h2>Anurag Singh</h2>
         </div>
-        {full && (
-          <svg
-            className="developer-art"
-            viewBox="0 0 1024 1536"
-            role="img"
-            aria-label="Anurag Singh"
-          >
-            <defs>
-              <filter id="editorial-ink" colorInterpolationFilters="sRGB">
-                <feColorMatrix values=".16 .48 .06 0 .02 .21 .63 .08 0 .09 .21 .63 .08 0 .15 -2 -7 -1 0 9.55" />
-              </filter>
-              <pattern
-                id="newsprint"
-                width="12"
-                height="12"
-                patternUnits="userSpaceOnUse"
-              >
-                <circle cx="6" cy="6" r="2.8" fill="#041425" opacity=".4" />
-              </pattern>
-            </defs>
-            <image
-              href={photograph}
-              width="1024"
-              height="1536"
-              filter="url(#editorial-ink)"
-            />
-            <rect width="100%" height="100%" fill="url(#newsprint)" />
-          </svg>
-        )}
         <div>
           <p>
-            I'm a backend developer passionate about building reliable systems
-            and solving real-world engineering problems. Vaultora is my
-            exploration of how modern banking systems handle money, security and
-            transactions behind the scenes.
+            I built Vaultora to make the journey from a payment button to a
+            recorded balance easier to understand. Follow a simulated transfer
+            and see what changes on both sides.
           </p>
-          <Social />
-          {!full && (
-            <Link className="text-link" to="/about">
-              About the project <ArrowUpRight />
-            </Link>
-          )}
+          <Link className="text-link" to="/about">
+            Read Our Story <ArrowUpRight />
+          </Link>
         </div>
       </div>
     </section>
@@ -268,7 +250,7 @@ export function Developer({ full = false }) {
 export function Constellation() {
   return (
     <div className="constellation">
-      <Art />
+      <VaultoraLogo hero />
       <svg viewBox="0 0 500 500" className="orbit">
         <g>
           {[0, 60, 120].map((a) => (

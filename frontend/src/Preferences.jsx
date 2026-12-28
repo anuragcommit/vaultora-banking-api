@@ -68,14 +68,9 @@ const sections = [
     "Language & region",
     Globe,
     "English · Indian date and number formats · IST for cash flow.",
-    ["Language preference", "Date format", "Number formatting"],
+    ["Additional languages", "Number formatting"],
   ],
-  [
-    "Help & support",
-    LifeBuoy,
-    "Frequently asked questions",
-    ["Report an issue", "Contact support"],
-  ],
+  ["Help & support", LifeBuoy, "Frequently asked questions", []],
   [
     "Account management",
     UserCog,
@@ -174,6 +169,18 @@ export default function Preferences() {
             </>
           )}
           {index === 3 && <PasswordAction />}
+          {index === 6 &&
+            choice("Date format", "dateStyle", ["long", "medium", "short"])}
+          {index === 7 && (
+            <a
+              className="text-link"
+              href="https://github.com/anuragcommit"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Report an issue via the creator’s GitHub profile
+            </a>
+          )}
           {index === 7 && (
             <>
               <details>
@@ -191,12 +198,16 @@ export default function Preferences() {
               </details>
             </>
           )}
-          {missing.map((label) => (
-            <button key={label} disabled className="preference">
-              {label}
-              <small>Coming soon</small>
-            </button>
-          ))}
+          {!!missing.length && (
+            <div className="mt-4">
+              <strong>Unavailable in this version</strong>
+              <ul>
+                {missing.map((label) => (
+                  <li key={label}>{label}</li>
+                ))}
+              </ul>
+            </div>
+          )}
         </div>
       </div>
     </section>

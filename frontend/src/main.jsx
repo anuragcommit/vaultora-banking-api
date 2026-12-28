@@ -1,3 +1,4 @@
+import VaultoraLogo from "./Art";
 import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import {
@@ -10,9 +11,12 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Landing, PublicShell } from "./Landing";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useState } from "react";
 
 const Calculators = lazy(() => import("./Calculators"));
+const Learn = lazy(() => import("./Learn"));
+const Demo = lazy(() => import("./Demo"));
+const Info = lazy(() => import("./Info"));
 const About = lazy(() => import("./About"));
 const Recovery = lazy(() =>
   import("./Security").then((m) => ({ default: m.Recovery })),
@@ -34,7 +38,15 @@ import { useDark, useSession } from "./store";
 import "./styles.css";
 const titles = {
   "/": "Digital Banking",
-  "/about": "About Us",
+  "/about": "Our Story",
+  "/demo": "Demo Mode",
+  "/help": "Help",
+  "/tools": "Financial calculators",
+  "/contact": "Contact",
+  "/privacy": "Privacy",
+  "/terms": "Terms",
+  "/security": "Security",
+  "/learn": "Learning centre",
   "/calculators": "Calculators",
   "/accounts": "Accounts",
   "/transactions": "Activity",
@@ -50,7 +62,7 @@ const titles = {
 function Loading() {
   return (
     <main className="skeleton" role="status">
-      Loading…
+      <VaultoraLogo /> Loading…
     </main>
   );
 }
@@ -104,16 +116,55 @@ function Protected({ publicPage = false }) {
     );
   return <Loading />;
 }
+class PageBoundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (this.state.failed)
+      return (
+        <main role="alert" className="panel stack">
+          <VaultoraLogo />
+          <h1>This page couldn’t load</h1>
+          <p>
+            If you were transferring funds, verify the outcome before starting
+            another transfer.
+          </p>
+          <a href="/">Return to Vaultora</a>
+        </main>
+      );
+    return this.props.children;
+  }
+}
 function App() {
   const location = useLocation(),
     dark = useDark(),
     user = useSession((s) => s.user);
+  const path = location.pathname.toLowerCase().replace(/\/$/, "") || "/";
+  const title = path.startsWith("/learn/")
+    ? path.split("/").pop() + " · Learn"
+    : titles[path];
+  const publicPage =
+    [
+      "/",
+      "/about",
+      "/help",
+      "/tools",
+      "/security",
+      "/contact",
+      "/terms",
+      "/privacy",
+      "/learn",
+    ].includes(path) || path.startsWith("/learn/");
   return (
     <div className="app">
-      <title>
-        {(titles[location.pathname.toLowerCase().replace(/\/$/, "") || "/"] ||
-          "Page not found") + " | Vaultora"}
-      </title>
+      <title>{(title || "Page not found") + " | Vaultora"}</title>
+      {!publicPage && <meta name="robots" content="noindex,nofollow" />}
+      <meta
+        property="og:title"
+        content={(title || "Page not found") + " | Vaultora"}
+      />
       {!["/", "/about"].includes(location.pathname) &&
         createPortal(
           <Suspense fallback={null}>
@@ -130,8 +181,21 @@ function App() {
         )}
       <Suspense fallback={<Loading />}>
         <Routes>
+          <Route path="/demo" element={<Demo />} />
           <Route element={<Protected key="public" publicPage />}>
             <Route path="/" element={<Landing />} />
+            {["help", "privacy", "terms", "security", "contact"].map((slug) => (
+              <Route key={slug} path={"/" + slug} element={<Info />} />
+            ))}
+            <Route path="/learn/:slug?" element={<Learn />} />
+            <Route
+              path="/tools"
+              element={
+                <main className="wrap py-8">
+                  <Calculators />
+                </main>
+              }
+            />
             <Route path="/about" element={<About />} />
           </Route>
           <Route
@@ -186,6 +250,8 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
-    <App />
+    <PageBoundary>
+      <App />
+    </PageBoundary>
   </BrowserRouter>,
 );

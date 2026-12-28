@@ -178,6 +178,9 @@ try {
   });
   for (const [width, height] of [
     [1366, 768],
+    [1440, 900],
+    [1536, 864],
+    [360, 800],
     [1920, 1080],
     [768, 1024],
     [390, 844],
@@ -287,25 +290,12 @@ try {
     ])
       await page.getByRole("button", { name, exact: true }).click();
     assert.equal(keys.length, 0);
-    async function checkPortrait() {
-      await page.locator(".developer canvas").scrollIntoViewIfNeeded();
-      await page.waitForFunction(() => {
-        const c = document.querySelector(".developer canvas");
-        return c
-          .getContext("2d")
-          .getImageData(0, 0, c.width, c.height)
-          .data.some((v) => v > 0);
-      });
-    }
-    await checkPortrait();
-    await page.getByText("About the project").click();
+    await page.getByRole("button",{name:"Receipt",exact:true}).click();
+    await page.getByText("Demo receipt · D001").first().waitFor();
+    await page.getByText("Read Our Story").click();
     await page.locator(".about-lead").waitFor();
-    await page.getByRole("heading", { name: "Anurag Singh" }).waitFor();
-    await page.locator(".developer-art image").evaluate((photo) => {
-      const img = new Image();
-      img.src = photo.href.baseVal;
-      return img.decode();
-    });
+    await page.getByRole("heading",{name:"Anurag Singh"}).waitFor();
+    await page.locator(".founder img").evaluate(photo=>photo.decode());
     assert.equal(await page.locator(".developer canvas").count(), 0);
     await check();
     await page.locator('header a[href="/"]').click();
@@ -494,6 +484,9 @@ try {
     assert.notEqual(keys[2], keys[0]);
     await page.getByText("View activity").click();
     await check();
+    await page.getByLabel("Search activity").fill("missing-record");
+    await page.getByText("No transfers match these filters.").waitFor();
+    await page.getByLabel("Search activity").clear();
     await page.locator(".movement").first().click();
     await click("Close");
     await nav("accounts");
@@ -642,7 +635,7 @@ try {
         "1",
       );
       await click("Menu");
-      await page.locator(".menu-links").getByText("About Us").click();
+      await page.locator(".menu-links").getByText("Our Story").click();
       await page.waitForURL("**/about");
       await check();
     }

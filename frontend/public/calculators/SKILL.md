@@ -1,5 +1,5 @@
 ---
-name: vaultura-calculators
+name: vaultora-calculators
 description: Compare illustrative monthly loan repayments and SIP projections using Vaultora's public calculators.
 ---
 

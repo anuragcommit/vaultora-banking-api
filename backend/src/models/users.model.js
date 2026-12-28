@@ -33,7 +33,7 @@ const userSchema = new mongoose.Schema({
 
 userSchema.pre("save", async function(next) {
     if(!this.isModified("password")){
-        return next()
+        return ;
     }
 
     const hashedPassword = await bcrypt.hash(this.password, 10);

@@ -1,3 +1,4 @@
+import Compare from "./Compare";
 import { useState } from "react";
 import {
   PiggyBank,
@@ -120,6 +121,7 @@ function Extra({ tool: [mode, Icon, note, initial] }) {
       <p className="mt-3">
         {note} Estimates exclude taxes and fees. Returns are not guaranteed.
       </p>
+      <Compare {...{ amount, rate, months }} result={goal ? payment : total} />
     </section>
   );
 }

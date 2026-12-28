@@ -25,12 +25,12 @@
 }
 .bank aside .exit {
   margin-top: auto;
-  color: #ffa5aa;
-  border-color: #ffffff24;
+  color: var(--debit);
+  border-color: var(--border);
   min-height: 46px;
 }
 .bank aside .exit:hover {
-  background: #ff85851c;
+  background: color-mix(in srgb,var(--debit) 10%,transparent);
 }
 @media (min-width: 1024px) {
   .bank aside {
@@ -66,8 +66,8 @@
   }
 }
 .marketing {
-  --night: #08182b;
-  --mint: #51efb9;
+  --night: var(--background);
+  --mint: var(--primary);
   --gutter: 6%;
   background: var(--bg);
   color: var(--ink);
@@ -131,7 +131,7 @@
 }
 .marketing .btn:hover {
   opacity: 1;
-  box-shadow: 0 10px 30px #10b98130;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--primary) 20%, transparent);
   transform: translateY(-2px);
 }
 .marketing .kicker {
@@ -170,10 +170,8 @@
 .about-lead,
 .account-story,
 .closing {
-  background:
-    radial-gradient(ellipse at 82% 54%, #104d50 0%, transparent 45%),
-    linear-gradient(110deg, #07162a, #0b2234);
-  color: white;
+  background: var(--ambient);
+  color: var(--ink);
 }
 .intro {
   --p: 0;
@@ -199,7 +197,7 @@
 .marketing
   :is(.intro, .about-lead, .account-story, .developer, .closing, .safe-visual)
   p {
-  color: #c3d6e3;
+  color: var(--muted);
 }
 .marketing
   :is(.intro, .about-lead, .account-story, .developer)
@@ -209,7 +207,7 @@
 }
 .marketing :is(.intro, .about-lead, .account-story, .closing) .btn {
   background: var(--mint);
-  color: #062d28;
+  color: var(--on);
 }
 .intro-actions {
   flex-wrap: wrap;
@@ -237,7 +235,9 @@
 }
 .signature .art {
   transform: scale(calc(0.98 - 0.31 * var(--p)));
-  filter: drop-shadow(0 25px 26px #00142b99);
+  filter: drop-shadow(
+    0 25px 26px color-mix(in srgb, var(--primary) 18%, transparent)
+  );
 }
 .signature .orbit {
   position: absolute;
@@ -256,7 +256,7 @@
   font-size: clamp(32px, 4.7vw, 64px);
   line-height: 1;
   letter-spacing: -0.07em;
-  color: white;
+  color: var(--ink);
   opacity: var(--p);
   transform: translateY(calc(20px - 20px * var(--p)));
 }
@@ -300,7 +300,7 @@
     @keyframes rise {
       from {
         transform: translateY(32px);
-        opacity: 0.45;
+
       }
       to {
         transform: none;
@@ -347,7 +347,7 @@
   box-shadow: 0 25px 65px -26px #14395048;
 }
 .product {
-  border-top: 5px solid #10b981;
+  border-top: 5px solid var(--primary);
   min-height: 388px;
 }
 .product small,
@@ -387,7 +387,7 @@
   min-height: 340px;
   background: repeating-radial-gradient(
     ellipse,
-    #48e4bc36,
+    color-mix(in srgb,var(--primary) 18%,transparent),
     transparent 1px,
     transparent 13px
   );
@@ -401,21 +401,10 @@
   aspect-ratio: 1.7;
   transform: rotate(-7deg);
   padding: 7%;
-  border: 1px solid #8aeadd88;
   border-radius: 24px;
-  background:
-    repeating-radial-gradient(
-      ellipse at 110% 115%,
-      transparent 0 9px,
-      #dcfff425 10px,
-      transparent 11px
-    ),
-    linear-gradient(130deg, #05413c, #00826b);
-  box-shadow: 0 28px 58px #020a2180;
 }
 .sample-card.current {
   transform: rotate(5deg);
-  background: linear-gradient(125deg, #162a52, #21424e);
 }
 .sample-card h3 {
   font-size: clamp(26px, 3vw, 42px);
@@ -503,11 +492,11 @@
   color: var(--accent);
 }
 .safe-visual {
-  background: radial-gradient(circle at 50% 30%, #14524f, #09192f 80%);
+  background: var(--ambient);
   border-radius: 30px;
   padding: 42px;
   text-align: center;
-  color: white;
+  color: var(--ink);
 }
 .safe-visual svg {
   width: 100px;
@@ -515,7 +504,7 @@
   margin: 30px auto 44px;
   stroke-width: 1.2;
   color: var(--mint);
-  filter: drop-shadow(0 0 26px #52fbc1aa);
+  filter: drop-shadow(0 0 26px color-mix(in srgb,var(--primary) 22%,transparent));
 }
 .safe-visual p {
   font-size: 16px;
@@ -525,9 +514,8 @@
 .developer {
   position: relative;
   isolation: isolate;
-  background:
-    radial-gradient(ellipse at 32% 52%, #113143, transparent 50%), var(--night);
-  color: white;
+  background: var(--ambient);
+  color: var(--ink);
 }
 .developer p {
   margin-top: 0;
@@ -721,94 +709,179 @@
   }
 }
 
-.developer .wrap {
-  position: relative;
-}
-.developer .wrap > div:first-child {
-  text-shadow: 0 2px 16px #08182b;
-}
-.developer canvas {
-  position: absolute;
-  pointer-events: none;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: min(39vw, 470px);
-  height: min(31vw, 385px);
-  opacity: 0.24;
-}
-@media (max-width: 760px) {
-  .developer canvas {
-    width: min(75vw, 310px);
-    height: 300px;
+@media (max-width: 1023px) {
+  .bank aside nav {
+    flex: 5;
   }
-  .developer .wrap > div:first-child {
-    min-height: 190px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
+}
+@media (max-width: 420px) {
+  .bank aside nav a,
+  .bank aside .exit {
+    font-size: 10px;
+    min-width: 0;
+  }
+  .bank aside nav a:nth-child(3) {
+    flex: 1.35;
   }
 }
 
-.developer-name {
-  position: relative;
-  width: fit-content;
-  isolation: isolate;
+.marketing .prose {
+  max-width: 810px;
+  padding-block: clamp(36px, 6vw, 84px);
 }
-.developer-name canvas {
-  z-index: -1;
+.prose p,
+.founder p,
+.marketing .developer p,
+.intro-copy small {
+  color: var(--muted);
+}
+.marketing .prose p,
+.marketing .founder p {
+  max-width: 68ch;
+  font-size: 17px;
+}
+.prose h1 {
+  font-size: clamp(36px, 5vw, 66px);
+}
+.prose h2 {
+  font-size: clamp(26px, 3vw, 40px);
+  margin-top: 44px;
+}
+.prose h3 {
+  font-size: 21px;
+  line-height: 1.3;
+  margin-block: 10px;
+}
+.lesson small,
+.lesson:hover,
+.marketing .text-link {
+  color: var(--primary);
+}
+.lesson:first-of-type {
+  margin-top: 28px;
+}
+.pipeline,
+.prose blockquote {
+  background: var(--tint);
+  border-radius: 16px;
+  padding: 24px;
+  color: var(--primary);
+  font-weight: 600;
+  margin-block: 24px;
+}
+.founder img {
+  filter: grayscale(1);
+  max-height: 650px;
+  object-fit: cover;
+  object-position: center 20%;
+  border-radius: 18px;
+  mask-image: linear-gradient(black 80%, transparent);
+}
+.founder .social {
+  justify-content: flex-start;
+  margin-top: 24px;
+}
+.marketing .intro-copy .kicker {
+  letter-spacing: 0.08em;
+}
+.marketing .tools section {
+  padding-block: 20px;
+}
+.marketing .tools p {
+  font-size: 14px;
+  margin-block: 8px;
+}
+.mini-flow {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.mini-flow span {
+  color: var(--credit);
+  border-bottom: 5px solid currentColor;
+}
+.mini-flow span + span {
+  width: 42%;
+  color: var(--debit);
+}
+.marketing .site-footer {
+  border-top: 1px solid var(--border);
+  text-align: center;
+}
+.marketing .sample-card.current {
+  background: linear-gradient(125deg, var(--heading), var(--accent));
+}
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .marketing .site-links,
+  .bar-actions {
+    gap: 12px;
+  }
+  .marketing .bar {
+    width: 96%;
+  }
+}
+@media (max-width: 480px) {
+  .intro .kicker {
+    font-size: 10px;
+  }
+  .intro small {
+    font-size: 11px;
+  }
+  .marketing .mast .btn {
+    padding: 9px 7px;
+  }
+  .mast .bar > a:first-child {
+    font-size: 19px;
+    gap: 3px;
+  }
+  .mast .bar > a:first-child img {
+    width: 28px;
+  }
+  .bar-actions {
+    gap: 4px;
+  }
+  .marketing .intro-actions {
+    margin-top: 16px;
+  }
 }
 
-.marketing .about-developer {
-  padding-block: 40px;
-  background: var(--night);
+.marketing .founder {
+  padding-block: clamp(32px, 6vw, 88px);
+  border-bottom: 1px solid var(--border);
 }
-.about-developer .split-story {
-  grid-template-columns: 52% 1fr;
-  gap: 5%;
+.marketing .intro-copy small {
+  display: block;
+  margin-top: 36px;
 }
-.about-developer .wrap > div:first-child {
-  grid-area: 1/1;
-  z-index: 1;
-  align-self: end;
-  padding-bottom: 10%;
+.marketing .prose .social {
+  justify-content: flex-start;
 }
-.about-developer h2 {
-  font-size: clamp(42px, 5.5vw, 80px);
+.marketing .social {
+  gap: 14px;
 }
-.developer-art {
-  grid-area: 1/1;
-  justify-self: end;
-  width: min(62%, 320px);
-  opacity: 0.65;
-  mask-image:
-    linear-gradient(transparent, black 8%, black 52%, transparent 98%),
-    linear-gradient(90deg, transparent, black 20%, black 80%, transparent);
-  mask-composite: intersect;
+.marketing .founder h2,
+.marketing .prose h1 {
+  overflow-wrap: anywhere;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .developer-art {
-    animation: editorial-in 0.55s ease-out;
+.marketing .foot {
+  gap: 16px;
+}
+.marketing .mast .bar {
+  min-width: 0;
+}
+.marketing .signature .art {
+  margin: auto;
+  max-width: 100%;
+}
+@media (max-width: 420px) {
+  .mast .bar > a:first-child {
+    font-size: 16px;
   }
-  @keyframes editorial-in {
-    from {
-      opacity: 0;
-    }
+  .marketing .bar {
+    width: 94%;
   }
-}
-@media (max-width: 760px) {
-  .about-developer .split-story {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .about-developer .wrap > div:first-child {
-    min-height: 0;
-    padding-bottom: 6%;
-  }
-  .developer-art {
-    width: min(68%, 250px);
+  .mast .bar-actions {
+    gap: 3px;
   }
 }
-
-@media(max-width:1023px){.bank aside nav{flex:5}}
-@media(max-width:420px){.bank aside nav a,.bank aside .exit{font-size:10px;min-width:0}.bank aside nav a:nth-child(3){flex:1.35}}

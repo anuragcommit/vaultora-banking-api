@@ -1,3 +1,4 @@
+import { indiaDate } from "./cashFlow";
 import { useDisplay } from "./store";
 import {
   AccountStatus,
@@ -19,6 +20,7 @@ const validId = (id) => /^[a-f0-9]{24}$/i.test(id);
 const normalize = (value) => value.toUpperCase().replace(/\s/g, "");
 const group = (value) => normalize(value).replace(/(.{4})(?=.)/g, "$1 ");
 function Receipt({ item }) {
+  const dateStyle = useDisplay((s) => s.dateStyle);
   const privacy = useOutletContext();
   return (
     <div className="stack receipt">
@@ -36,11 +38,14 @@ function Receipt({ item }) {
       <p>
         {new Date(item.createdAt).toLocaleString("en-IN", {
           timeZone: "Asia/Kolkata",
-          dateStyle: "medium",
+          dateStyle,
           timeStyle: "medium",
         })}{" "}
         IST
       </p>
+      <button className="accent print-action" onClick={() => window.print()}>
+        Print / Save PDF
+      </button>
       <small>Transaction reference</small>
       <Identifier id={item._id} reference />
       <small>From account</small>
@@ -54,6 +59,37 @@ function Receipt({ item }) {
 export function Activity({ recent = false }) {
   const { receipts, accounts } = useSession(),
     privacy = useOutletContext();
+  const [query, search] = useState(""),
+    [type, filter] = useState("All"),
+    [start, from] = useState(""),
+    [end, to] = useState("");
+  const owns = (n) => accounts.some((a) => a.accountNumber === n);
+  const matches = recent
+    ? receipts.slice(0, 2)
+    : receipts.filter((r) => {
+        const time = Date.parse(r.createdAt);
+        const day = Number.isFinite(time) ? indiaDate(time) : "";
+        const number =
+          type === "Credit"
+            ? (r.toAccountNumber ?? r.toAccount)
+            : (r.fromAccountNumber ?? r.fromAccount);
+        return (
+          (!start || day >= start) &&
+          (!end || (day && day <= end)) &&
+          (type === "All" || owns(number)) &&
+          [
+            r._id,
+            r.status,
+            ...(privacy
+              ? []
+              : [r.fromAccountNumber, r.toAccountNumber, r.amount]),
+          ].some((v) =>
+            String(v ?? "")
+              .toLowerCase()
+              .includes(query.trim().toLowerCase()),
+          )
+        );
+      });
   const [detail, show] = useState(null);
   const modal = useRef(null);
   return (
@@ -64,13 +100,56 @@ export function Activity({ recent = false }) {
           {recent ? "View all" : "Transfer"}
         </Link>
       </div>
+      {!recent && (
+        <div className="fields my-4">
+          <label>
+            Search activity
+            <input
+              type="search"
+              value={query}
+              placeholder="Reference or status"
+              onChange={(e) => search(e.target.value)}
+            />
+          </label>
+          <label>
+            Direction
+            <select value={type} onChange={(e) => filter(e.target.value)}>
+              <option>All</option>
+              <option>Credit</option>
+              <option>Debit</option>
+            </select>
+          </label>
+          <label>
+            From (IST)
+            <input
+              type="date"
+              value={start}
+              max={end || indiaDate()}
+              onChange={(e) => from(e.target.value)}
+            />
+          </label>
+          <label>
+            To (IST)
+            <input
+              type="date"
+              value={end}
+              min={start}
+              max={indiaDate()}
+              onChange={(e) => to(e.target.value)}
+            />
+          </label>
+        </div>
+      )}
+      {!!receipts.length && !matches.length && (
+        <p>No transfers match these filters.</p>
+      )}
       {!receipts.length && (
         <div className="event">
           <Clock />
           No transfers recorded this session.
         </div>
       )}
-      {receipts.slice(0, recent ? 2 : undefined).map((item) => {
+      {matches.map((item) => {
         const internal = accounts.some(
           (a) => a.accountNumber === item.toAccountNumber,
         );

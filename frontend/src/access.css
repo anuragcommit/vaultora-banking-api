@@ -17,7 +17,7 @@
   font-size: 14px;
 }
 .access header a {
-  color: white;
+  color: var(--ink);
 }
 .access .auth {
   display: grid;
@@ -28,14 +28,14 @@
   display: grid;
   justify-items: center;
   gap: 36px;
-  color: white;
+  color: var(--ink);
   text-align: center;
 }
 .access .access-brand:before {
   content: "";
   position: absolute;
   inset: 0 50% 0 0;
-  background: radial-gradient(ellipse at 50% 40%, #103b49, #08182f 68%);
+  background: var(--ambient);
   z-index: -1;
 }
 .access .access-brand h2 {
@@ -44,7 +44,7 @@
 }
 .access .signature {
   --p: 0;
-  --mint: #51efb9;
+  --mint: var(--primary);
   width: min(38vw, 46vh);
 }
 .access .form-frame {
@@ -152,7 +152,7 @@
     content: "";
     position: absolute;
     inset: 0 50% 0 0;
-    background: radial-gradient(ellipse at 50% 40%, #103b49, #08182f 68%);
+    background: var(--ambient);
     z-index: -1;
   }
   .access .access-brand:before {

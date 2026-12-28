@@ -1,1 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 44"><path fill="#059669" d="M0 3h13l17 31-6 10z"/><path fill="#34d399" d="M18 3h10l2 4 4-7h14L30 33 24 22l1-2z"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 108 1216 1040">
+<defs>
+<linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="460" y1="356" x2="132" y2="678">
+<stop stop-color="#001836"/><stop offset=".32" stop-color="#032956"/><stop offset=".59" stop-color="#095b7b"/><stop offset=".86" stop-color="#76c5cc"/><stop offset="1" stop-color="#dcfff1"/></linearGradient>
+<linearGradient id="rim" x2=".72" y2="1"><stop stop-color="#c5ddf7"/><stop offset=".5" stop-color="#6895c8"/><stop offset="1" stop-color="#123e75"/></linearGradient>
+<linearGradient id="sea" gradientUnits="userSpaceOnUse" x1="858" y1="524" x2="1105" y2="710">
+<stop stop-color="#007a78"/><stop offset=".27" stop-color="#00998f"/><stop offset=".68" stop-color="#32c9b8"/><stop offset="1" stop-color="#adf5df"/></linearGradient>
+<linearGradient id="fold" x1="0" y1=".8" x2="1" y2=".12"><stop stop-color="#2c839e"/><stop offset=".62" stop-color="#66d3c7"/><stop offset="1" stop-color="#a3f9e8"/></linearGradient>
+<radialGradient id="light" cx=".2" cy="1" r=".45"><stop stop-color="#ceffe9"/><stop offset="1" stop-color="#56dac8" stop-opacity="0"/></radialGradient>
+<path id="right" d="M1198 146Q1221 160 1182 228L772 1023Q714 1140 585 1113Q477 1088 498 1002C507 924 570 843 695 712C908 489 1059 288 1198 146"/>
+</defs>
+<path fill="url(#blue)" d="M52 182Q34 183 57 233L490 1038Q521 1087 536 1090L676 780 631 550C529 364 252 213 52 182"/>
+<path fill="url(#rim)" stroke="#91b6df" stroke-width="2" d="M52 182C85 151 350 148 467 253Q534 307 631 550C529 364 252 213 52 182"/>
+<use href="#right" fill="url(#sea)"/><use href="#right" fill="url(#light)"/>
+<path fill="url(#fold)" d="M498 1002C497 942 595 611 676 450C776 241 928 198 1153 142Q1187 133 1200 148C1059 288 908 489 695 712C570 843 507 924 498 1002"/>
+<path fill="none" stroke="#dbfff7" stroke-width="4" d="M1198 147C1059 288 908 489 695 712C570 843 507 924 498 1002Q497 1056 531 1084" stroke-opacity=".66"/>
+</svg>
