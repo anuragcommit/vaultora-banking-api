@@ -7,7 +7,8 @@ import helmet from 'helmet';
 import  {rateLimit}  from 'express-rate-limit';
 import { ApiError } from './utils/ApiError.js';
 import { errorHandler } from './middleware/error.middleware.js';
-import transactionRoutes from './routes/transaction.routes.js'
+import transactionRouter from './routes/transaction.routes.js'
+import profileRouter from './routes/profile.routes.js'
 import cors from 'cors';
 
 const app = express();
@@ -37,7 +38,8 @@ app.use(cookieParser());
 
 app.use("/api/users", userRouter)
 app.use("/api/accounts", accountRouter);
-app.use("/api/transactions", transactionRoutes);
+app.use("/api/transactions", transactionRouter);
+app.use('/api/profile', profileRouter)
 
 
 

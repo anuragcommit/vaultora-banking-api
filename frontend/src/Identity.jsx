@@ -1,3 +1,4 @@
+import { Details, Profession } from "./ProfileFields";
 import { createPortal } from "react-dom";
 import { useRef, useState } from "react";
 import { PasswordForm } from "./Security";
@@ -180,7 +181,7 @@ export function PasswordAction() {
 
 export function Profile() {
   const dateStyle = useDisplay((s) => s.dateStyle);
-  const { user, update, accounts, accountState } = useSession(),
+  const { user, profile, update, accounts, accountState } = useSession(),
     privacy = useOutletContext();
   const [editing, edit] = useState(false),
     [name, set] = useState(user.name),
@@ -209,17 +210,16 @@ export function Profile() {
           <h2>Profile</h2>
           <span className="avatar">{privacy ? "•" : initials(user.name)}</span>
         </div>
-        <div className="profile-progress">
-          <p>
-            Profile basics · {[user.name, user.email].filter(Boolean).length} of
-            2 available fields
-          </p>
-          <progress
-            max="2"
-            value={[user.name, user.email].filter(Boolean).length}
-          />
-        </div>
-        <small>Profile photo uploads are unavailable.</small>
+        <Details
+          fields={["profileStatus", "customerId", "vaultoraId"]}
+          data={profile}
+          privacy={privacy}
+        />
+        {profile.profileStatus !== "COMPLETED" && (
+          <Link className="btn" to="/onboarding">
+            Complete Profile
+          </Link>
+        )}
         <h3>Personal information</h3>
         {editing && !privacy ? (
           <form className="stack" onSubmit={save}>
@@ -283,36 +283,23 @@ export function Profile() {
                   })
                 : "Unavailable"}
           </dd>
-          <dt>Verification</dt>
-          <dd>Status unavailable</dd>
         </dl>
-        <small>Personal Vaultora IDs are unavailable.</small>
-        <dl>
-          <dt>Customer ID</dt>
-          <dd>Unavailable</dd>
-        </dl>
+        <Details
+          fields={["dateOfBirth", "gender", "nationality"]}
+          data={profile}
+          privacy={privacy}
+        />
       </section>
       <div className="stack">
         <section className="panel stack">
           <h3>Contact information</h3>
-          <dl>
-            <dt>Registered email</dt>
-            <dd>{privacy ? "••••" : user.email || "Unavailable"}</dd>
-            <dt>Email verification</dt>
-            <dd>Status unavailable</dd>
-            <dt>Mobile number</dt>
-            <dd>Unavailable</dd>
-            <dt>Mobile verification</dt>
-            <dd>Status unavailable</dd>
-          </dl>
+          <Details
+            fields={["email", "mobileNumber"]}
+            data={{ email: user.email, mobileNumber: profile.mobileNumber }}
+            privacy={privacy}
+          />
         </section>
-        <section className="panel stack">
-          <h3>Addresses</h3>
-          <p>
-            Current and permanent addresses, city, state and PIN code are
-            unavailable.
-          </p>
-        </section>
+        <Profession privacy={privacy} />
         <section className="panel stack">
           <h3>Linked accounts</h3>
           {accounts.map((a) => (

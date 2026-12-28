@@ -2,7 +2,7 @@ import { useDisplay } from "./store";
 import { formatBalance, Refresh, refreshAccounts } from "./Balances";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import {
   Plus,
   X,
@@ -100,7 +100,19 @@ export function Create() {
   const user = useSession((s) => s.user);
   const [open, set] = useState(false);
   const privacy = useOutletContext();
+  const complete = useSession((s) => s.profile.profileStatus === "COMPLETED");
   if (user.systemUser) return null;
+  if (!complete)
+    return (
+      <Link
+        className="btn"
+        to="/onboarding"
+        aria-label="Complete Profile to open a new account"
+      >
+        <Plus />
+        New account
+      </Link>
+    );
   return (
     <>
       <button

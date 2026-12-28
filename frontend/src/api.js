@@ -6,8 +6,13 @@ const client = axios.create({
   withCredentials: true,
   timeout: 15000,
 });
-async function post(path, body, method = "post") {
-  const { data } = await client.request({ url: path, method, data: body });
+async function post(path, body, method = "post", signal) {
+  const { data } = await client.request({
+    url: path,
+    method,
+    data: body,
+    signal,
+  });
   if (!data?.success || !data.data) throw new Error("Unexpected response");
   return data;
 }
@@ -15,13 +20,14 @@ export const sendOtp = (email) => post("/users/send-otp", { email });
 export const register = (body) => post("/users/register", body);
 export const currentUser = () => post("/users/current-user", {});
 export const login = (body) => post("/users/login", body);
-async function authenticated(path, body = {}, method = "post") {
+async function authenticated(path, body = {}, method = "post", signal) {
   const user = useSession.getState().user;
   try {
     const result = await post(
       path,
       method === "get" ? undefined : body,
       method,
+      signal,
     );
     if (useSession.getState().user?.userId !== user?.userId)
       throw new Error("Session changed");
@@ -38,6 +44,19 @@ async function authenticated(path, body = {}, method = "post") {
     throw err;
   }
 }
+export const getProfile = () => authenticated("/profile/me", undefined, "get");
+export const saveDraft = (body) =>
+  authenticated("/profile/onboarding", body, "patch");
+export const updateProfession = (body) =>
+  authenticated("/profile/me", body, "patch");
+export const completeProfile = () => authenticated("/profile/complete");
+export const checkId = (id, signal) =>
+  authenticated(
+    "/profile/check-vaultora-id?vaultoraId=" + encodeURIComponent(id),
+    undefined,
+    "get",
+    signal,
+  );
 export const logout = () => authenticated("/users/logout");
 export const saveProfile = (name) =>
   authenticated("/users/update-profile", { name });

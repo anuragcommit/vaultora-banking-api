@@ -1,6 +1,8 @@
 import { create } from "zustand";
 const empty = {
   user: null,
+  profile: null,
+  deferred: false,
   accounts: [],
   accountState: "idle",
   accountRequest: null,
@@ -10,12 +12,23 @@ const empty = {
 };
 export const useSession = create((set) => ({
   ...empty,
-  signIn: (user) => {
+  setProfile: (profile) => set({ profile }),
+  defer: () => {
+    sessionStorage.setItem("vaultora:later", "1");
+    set({ deferred: true });
+  },
+  signIn: (user, restoring = false) => {
+    if (!restoring) sessionStorage.removeItem("vaultora:later");
     localStorage.setItem("vaultura:restore", "1");
-    set({ ...empty, user });
+    set({
+      ...empty,
+      user,
+      deferred: sessionStorage.getItem("vaultora:later") === "1",
+    });
   },
   clear: () => {
     localStorage.removeItem("vaultura:restore");
+    sessionStorage.removeItem("vaultora:later");
     set(empty);
   },
   update: (user) => set((s) => ({ user: { ...s.user, ...user } })),

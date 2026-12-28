@@ -60,6 +60,7 @@ try {
         balance: a.balance,
       });
     }
+    if(path==="/api/profile/me") return ok({profileStatus:"COMPLETED",onboardingStep:2});
     if (path.endsWith("/logout") || path.endsWith("/update-password")) {
       signedIn = false;
       return ok();

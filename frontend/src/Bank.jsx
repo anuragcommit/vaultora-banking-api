@@ -126,7 +126,7 @@ export function Bank() {
 }
 function Dashboard({ accounts, user }) {
   const privacy = useOutletContext();
-  const { selected, select, receipts, accountState } = useSession();
+  const { selected, select, receipts, accountState, profile } = useSession();
 
   const { preferred, hideBalances: defaultHidden, display } = useDisplay();
   const [hideBalances, hide] = useState(defaultHidden);
@@ -157,6 +157,17 @@ function Dashboard({ accounts, user }) {
         </div>
         <Create />
       </div>
+      {profile.profileStatus !== "COMPLETED" && (
+        <section className="panel row mb-4 flex-wrap gap-3">
+          <div>
+            <h3>Finish setting up your profile</h3>
+            <p>Complete your details to open accounts and send money.</p>
+          </div>
+          <Link className="btn" to="/onboarding">
+            Complete Profile
+          </Link>
+        </section>
+      )}
       <div className="dashboard-grid workspace">
         <div className="space-y-4 min-w-0">
           <section className="balance" aria-label="Account overview">
@@ -242,7 +253,9 @@ function Dashboard({ accounts, user }) {
               accountState === "ready" && (
                 <small>
                   No open accounts.{" "}
-                  {user.systemUser ? "" : "Choose New account to get started."}
+                  {user.systemUser || profile.profileStatus !== "COMPLETED"
+                    ? ""
+                    : "Choose New account to get started."}
                 </small>
               )
             )}

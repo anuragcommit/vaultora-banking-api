@@ -1,0 +1,154 @@
+.setup.access .auth {
+  width: 100%;
+  padding: 12px 0 30px;
+}
+.setup.access .form-frame {
+  width: min(89%, 460px);
+  min-width: 0;
+}
+.setup.access form h2 {
+  margin: 0;
+}
+.setup .form-side {
+  overflow: clip;
+  padding: 6px 0;
+}
+.setup dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 3px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.setup dt,
+.setup small {
+  color: var(--muted);
+}
+.setup dd {
+  text-align: right;
+  font-weight: 550;
+}
+.setup small {
+  font-size: 13px;
+}
+.setup small.invalid,
+.setup small[role="alert"] {
+  color: var(--debit);
+}
+.setup small.valid,
+.setup .success-mark {
+  color: var(--credit);
+}
+.setup .success-mark {
+  width: 56px;
+  height: 56px;
+}
+.profile-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.profile-fields > * {
+  min-width: 0;
+}
+.profile-fields select,
+.profile-fields input {
+  width: 100%;
+  min-width: 0;
+  background: var(--card);
+  color: var(--ink);
+  height: 42px;
+}
+.dark .profile-fields input {
+  color-scheme: dark;
+}
+.profile-fields .field:has([aria-invalid="true"]) {
+  border-color: var(--debit);
+}
+.setup-progress {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  position: relative;
+  margin-bottom: 18px;
+  isolation: isolate;
+}
+.setup-progress:before,
+.setup-progress:after {
+  content: "";
+  position: absolute;
+  top: 15px;
+  height: 2px;
+  left: 16.666%;
+  width: 66.666%;
+  background: var(--border);
+  z-index: -1;
+}
+.setup-progress:after {
+  background: var(--primary);
+  width: calc(var(--fill) * 2 / 3);
+}
+.setup-progress li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.setup-progress span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+.setup-progress .active {
+  color: var(--primary);
+}
+.setup-progress .active span {
+  background: var(--primary);
+  color: var(--on);
+  border-color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .setup-progress:after {
+    transition: width 0.35s;
+  }
+  .setup fieldset {
+    animation: setup-slide 0.3s ease-out;
+  }
+  .setup fieldset.reverse {
+    --offset: -22px;
+  }
+  .setup .success-mark {
+    animation: setup-check 0.5s ease-out;
+  }
+  @keyframes setup-slide {
+    from {
+      opacity: 0;
+      transform: translateX(var(--offset, 22px));
+    }
+  }
+  @keyframes setup-check {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    70% {
+      transform: scale(1.1);
+    }
+  }
+}
+@media (max-width: 420px) {
+  .setup.access .btn {
+    font-size: 14px;
+    padding: 10px;
+    gap: 4px;
+    flex-shrink: 1;
+  }
+  .setup .row small {
+    font-size: 11px;
+  }
+}

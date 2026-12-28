@@ -9,6 +9,7 @@ import { sendEmail, sendRegistrationEmail } from '../services/email.service.js';
 import { getLoginDetails } from '../utils/getLoginDetails.js';
 import { sendLoginEmail } from '../services/email.service.js';
 import { OTP } from "../models/otp.model.js";
+import { getProfileStatus } from "../utils/getProfileStatus.js";
 
 
 function normalizeEmail(value) {
@@ -159,12 +160,15 @@ const loginUser = asyncHandler(async (req, res) => {
         throw new ApiError(401, "Invalid credentials")
     }
 
+    const profileDetails = await getProfileStatus(user._id);
+
     const loggedInUser = {
         userId: user._id,
-        systemUser: user.systemUser === true,
-        createdAt: user.createdAt,
         email: sanitizedEmail,
         name: user.name,
+        systemUser: user.systemUser === true,
+        ...profileDetails,
+        createdAt: user.createdAt,
     }
 
     const token = jwt.sign(
@@ -201,18 +205,30 @@ const loginUser = asyncHandler(async (req, res) => {
 
 
 const getCurrentUser = asyncHandler(async (req, res) => {
+     const userId = req.user?.userId;
 
-    const user = await User.findById(req.user.userId).select("name email createdAt +systemUser");
+    if (!userId) {
+        throw new ApiError(401, "Authentication required");
+    }
+
+    const user = await User.findById(userId)
+    .select("name email createdAt +systemUser")
+    .lean()
+
     if (!user) {
         throw new ApiError(401, "User does not exist");
     }
 
+    const profileDetails = await getProfileStatus(userId);
+
     const currentUser = {
-        systemUser: user.systemUser === true,
-        createdAt: user.createdAt,
         userId: user._id,
         name: user.name,
-        email: user.email
+        email: user.email,
+        systemUser: user.systemUser === true,
+        createdAt: user.createdAt,
+        ...profileDetails,
+       
     };
 
     return res

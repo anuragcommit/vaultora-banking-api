@@ -21,6 +21,7 @@ const About = lazy(() => import("./About"));
 const Recovery = lazy(() =>
   import("./Security").then((m) => ({ default: m.Recovery })),
 );
+const Onboarding = lazy(() => import("./Onboarding"));
 const Payments = lazy(() => import("./Payments"));
 const Auth = lazy(() => import("./Public"));
 const Notifications = lazy(() =>
@@ -48,6 +49,7 @@ const titles = {
   "/security": "Security",
   "/learn": "Learning centre",
   "/calculators": "Calculators",
+  "/onboarding": "Complete profile",
   "/accounts": "Accounts",
   "/transactions": "Activity",
   "/settings": "Settings",
@@ -87,7 +89,7 @@ function Protected({ publicPage = false }) {
       ({ data }) => {
         if (active) {
           setState("checked");
-          useSession.getState().signIn(data);
+          useSession.getState().signIn(data, true);
         }
       },
       (err) => {
@@ -102,7 +104,7 @@ function Protected({ publicPage = false }) {
     };
   }, [user, state]);
   if (user)
-    return publicPage ? <Navigate to="/accounts" replace /> : <Outlet />;
+    return publicPage ? <Navigate to="/accounts" replace /> : <CustomerGate />;
   if (publicPage && state === "checked") return <PublicShell />;
   if (state === "checked") return <Navigate to="/login" replace />;
   if (state === "error")
@@ -115,6 +117,43 @@ function Protected({ publicPage = false }) {
       </main>
     );
   return <Loading />;
+}
+function CustomerGate() {
+  const { profile, setProfile, deferred } = useSession();
+  const [failed, fail] = useState(false);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (profile || failed) return;
+    let active = true;
+    import("./api")
+      .then((m) => m.getProfile())
+      .then(({ data }) => {
+        if (active) setProfile(data);
+      })
+      .catch(() => {
+        if (active) fail(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile, failed, setProfile]);
+  if (failed)
+    return (
+      <main className="panel stack">
+        <p role="alert">Couldn’t load your profile.</p>
+        <button className="btn" onClick={() => fail(false)}>
+          Try again
+        </button>
+      </main>
+    );
+  if (!profile) return <Loading />;
+  if (
+    !deferred &&
+    profile.profileStatus !== "COMPLETED" &&
+    !/^\/onboarding\/?$/i.test(pathname)
+  )
+    return <Navigate to="/onboarding" replace />;
+  return <Outlet />;
 }
 class PageBoundary extends Component {
   state = { failed: false };
@@ -140,7 +179,8 @@ class PageBoundary extends Component {
 function App() {
   const location = useLocation(),
     dark = useDark(),
-    user = useSession((s) => s.user);
+    user = useSession((s) => s.user),
+    complete = useSession((s) => s.profile?.profileStatus === "COMPLETED");
   const path = location.pathname.toLowerCase().replace(/\/$/, "") || "/";
   const title = path.startsWith("/learn/")
     ? path.split("/").pop() + " · Learn"
@@ -209,6 +249,7 @@ function App() {
             <Route path="register" />
           </Route>
           <Route element={<Protected />}>
+            <Route path="onboarding" element={<Onboarding />} />
             <Route element={<Bank />}>
               <Route
                 path="dashboard"
@@ -216,7 +257,21 @@ function App() {
               />
               <Route path="calculators" element={<Calculators />} />
               <Route path="accounts" element={<Accounts />} />
-              <Route path="transfer" element={<Payments key="transfer" />} />
+              <Route
+                path="transfer"
+                element={
+                  complete ? (
+                    <Payments key="transfer" />
+                  ) : (
+                    <section className="panel stack">
+                      <h2>Complete your profile to transfer money</h2>
+                      <Link className="btn" to="/onboarding">
+                        Complete Profile
+                      </Link>
+                    </section>
+                  )
+                }
+              />
               <Route
                 path="funding"
                 element={
