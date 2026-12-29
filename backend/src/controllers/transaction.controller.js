@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import { validateString } from "../utils/validateString.js";
+import { Favourite } from "../models/favourite.model.js";
+import {
+    normalizeVaultoraId,
+    resolveReceiver,
+    maskAccountNumber,
+    createDestinationReference,
+    verifyDestinationReference
+} from "../services/receiver.service.js";
 import { notifyTransfer } from '../services/transactionEmail.service.js';
 import mongoose from "mongoose";
 import { Transaction } from "../models/transaction.model.js";
@@ -17,13 +27,17 @@ const validateExistingTransaction = (
     transaction,
     fromAccount,
     toAccount,
-    amount
+    amount,
+    vaultoraId,
+    referenceHash
 ) => {
 
     const isSameTransaction =
         transaction.fromAccount.equals(fromAccount) &&
         transaction.toAccount.equals(toAccount) &&
-        transaction.amount === amount;
+        transaction.amount === amount &&
+        transaction.toVaultoraId === vaultoraId &&
+        transaction.destinationReferenceHash === referenceHash;
 
     if (!isSameTransaction) {
         throw new ApiError(
@@ -64,6 +78,43 @@ const getTransactionResponse = (
 };
 
 
+export const resolveVaultoraId = asyncHandler(async (req, res) => {
+    const vaultoraId = normalizeVaultoraId(req.body?.vaultoraId);
+    const userId = req.user.userId;
+    const favouriteId = req.body?.favouriteId;
+    let favourite;
+
+    if (favouriteId !== undefined) {
+        if (!mongoose.isObjectIdOrHexString(favouriteId)) {
+            throw new ApiError(400, "Invalid favourite ID");
+        }
+
+        favourite = await Favourite.findOne({
+            _id: favouriteId,
+            user: userId,
+            destinationType: "VAULTORA_ID"
+        }).select("recipientProfile");
+
+        if (!favourite?.recipientProfile) {
+            throw new ApiError(404, "Favourite not found");
+        }
+    }
+
+    const { profile, account } = await resolveReceiver(vaultoraId, userId, null, favourite);
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        {
+            recipientName: profile.user.name,
+            vaultoraId,
+            maskedAccountNumber: maskAccountNumber(account.accountNumber),
+            destinationReference: createDestinationReference(userId, profile, account)
+        },
+        "Recipient verified successfully"
+    ));
+});
+
+
 // Create customer-to-customer transaction
 
 export const createTransaction = asyncHandler(async (req, res) => {
@@ -73,6 +124,8 @@ export const createTransaction = asyncHandler(async (req, res) => {
     const {
         fromAccountNumber,
         toAccountNumber,
+        toVaultoraId,
+        destinationReference,
         amount,
         idempotencyKey
     } = req.body || {};
@@ -91,13 +144,13 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
     if (
         !fromAccountNumber ||
-        !toAccountNumber ||
+        (toAccountNumber === undefined) === (toVaultoraId === undefined) ||
         amount == null ||
         !idempotencyKey
     ) {
         throw new ApiError(
             400,
-            "Sender account number, receiver account number, amount and idempotency key are required"
+            "Sender account number, exactly one receiver, amount and idempotency key are required"
         );
     }
 
@@ -106,7 +159,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
     if (
         typeof fromAccountNumber !== "string" ||
-        typeof toAccountNumber !== "string"
+        (toAccountNumber !== undefined && typeof toAccountNumber !== "string")
     ) {
         throw new ApiError(400, "Invalid account numbers");
     }
@@ -118,8 +171,19 @@ export const createTransaction = asyncHandler(async (req, res) => {
         .replace(/\s+/g, "")
         .toUpperCase();
 
-    const receiverAccountNumber = toAccountNumber
-        .replace(/\s+/g, "")
+    const vaultoraId = toVaultoraId === undefined ? undefined : normalizeVaultoraId(toVaultoraId);
+    let referenceHash;
+
+    if (vaultoraId) {
+        if (typeof destinationReference !== "string" || !/^[1-9]\d{12}\.[a-f0-9]{64}$/.test(destinationReference)) {
+            throw new ApiError(400, "Invalid destination reference");
+        }
+
+        referenceHash = createHash("sha256").update(destinationReference).digest("hex");
+    }
+
+    let receiverAccountNumber = toAccountNumber
+        ?.replace(/\s+/g, "")
         .toUpperCase();
 
 
@@ -134,7 +198,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
         );
     }
 
-    if (!accountNumberRegex.test(receiverAccountNumber)) {
+    if (!vaultoraId && !accountNumberRegex.test(receiverAccountNumber)) {
         throw new ApiError(
             400,
             "Invalid receiver account number"
@@ -197,29 +261,40 @@ export const createTransaction = asyncHandler(async (req, res) => {
     }
 
 
-    // 11. Find receiver account
+    const fromAccount = senderAccount._id.toString();
+    let toAccount;
 
-    const receiverAccount = await Account.findOne({
-        accountNumber: receiverAccountNumber,
-        accountType: {
-            $in: ["SAVINGS", "CURRENT"]
+    if (!vaultoraId) {
+        const receiverAccount = await Account.findOne({
+            accountNumber: receiverAccountNumber,
+            accountType: { $in: ["SAVINGS", "CURRENT"] }
+        }).select("_id");
+
+        if (!receiverAccount) {
+            throw new ApiError(404, "Receiver account not found");
         }
-    }).select("_id");
 
-
-    if (!receiverAccount) {
-        throw new ApiError(
-            404,
-            "Receiver account not found"
-        );
+        toAccount = receiverAccount._id.toString();
     }
 
+    // Match the original confirmation before checking expiry or the current primary.
+    const validateReplay = async (previous, session = null) => {
+        const transaction = validateExistingTransaction(
+            previous,
+            fromAccount,
+            vaultoraId ? previous.toAccount : toAccount,
+            amount,
+            vaultoraId,
+            referenceHash
+        );
 
-    // 12. Extract internal MongoDB account IDs
+        if (vaultoraId) {
+            const receiver = await Account.findById(previous.toAccount).select("accountNumber").session(session);
+            receiverAccountNumber = receiver?.accountNumber ?? null;
+        }
 
-    const fromAccount = senderAccount._id.toString();
-
-    const toAccount = receiverAccount._id.toString();
+        return transaction;
+    };
 
 
     // 13. Check previously processed transaction
@@ -231,12 +306,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
     if (existingTransaction) {
 
-        const transaction = validateExistingTransaction(
-            existingTransaction,
-            fromAccount,
-            toAccount,
-            amount
-        );
+        const transaction = await validateReplay(existingTransaction);
 
         const transactionDetails = getTransactionResponse(
             transaction,
@@ -284,18 +354,21 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
             if (previousTransaction) {
 
-                transaction = validateExistingTransaction(
-                    previousTransaction,
-                    fromAccount,
-                    toAccount,
-                    amount
-                );
+                transaction = await validateReplay(previousTransaction);
 
                 isReplay = true;
 
                 return;
             }
 
+
+            if (vaultoraId) {
+                const { profile, account } = await resolveReceiver(vaultoraId, userId, session);
+                verifyDestinationReference(destinationReference, userId, profile, account);
+
+                toAccount = account._id.toString();
+                receiverAccountNumber = account.accountNumber;
+            }
 
             // 17. Arrange account IDs in consistent order
 
@@ -420,6 +493,8 @@ export const createTransaction = asyncHandler(async (req, res) => {
                 fromAccount: sender._id,
                 toAccount: receiver._id,
                 amount,
+                toVaultoraId: vaultoraId,
+                destinationReferenceHash: referenceHash,
                 idempotencyKey: key,
                 status: "PENDING"
             });
@@ -486,12 +561,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
             }
 
 
-            transaction = validateExistingTransaction(
-                previousTransaction,
-                fromAccount,
-                toAccount,
-                amount
-            );
+            transaction = await validateReplay(previousTransaction);
 
 
             isReplay = true;
@@ -962,3 +1032,85 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
 });
 
 
+export const getTransactionDetails = asyncHandler(async (req, res) => {
+    const userId = req.user?.userId;
+    if (!userId) {
+        throw new ApiError(401, "Not authenticated. Login first")
+    }
+
+    const { ledgerEntryId } = req.params;
+    if (!ledgerEntryId || !mongoose.isObjectIdOrHexString(ledgerEntryId)) {
+        throw new ApiError(400, "Invalid Ledger entry id")
+    }
+
+    const accounts = await Account.find({ user: userId })
+        .select("_id")
+        .lean()
+
+    const accountIds = accounts.map((account) => account._id)
+
+    const ledgerEntry = await Ledger.findOne({
+        _id: ledgerEntryId,
+        account: { $in: accountIds }
+    })
+        .select("account transaction amount type createdAt")
+        .populate({
+            path: "account",
+            select: "accountNumber nickname accountType currency"
+        })
+        .populate({
+            path: "transaction",
+            select: "fromAccount toAccount status",
+
+            populate: [
+                {
+                    path: "fromAccount",
+                    select: "accountNumber"
+                },
+
+                {
+                    path: "toAccount",
+                    select: "accountNumber"
+                }
+            ]
+        })
+
+        .lean()
+
+    if (!ledgerEntry) {
+        throw new ApiError(404, "Ledger entry not found")
+    }
+
+    if (
+        !ledgerEntry.account ||
+        !ledgerEntry.transaction ||
+        !ledgerEntry.transaction.fromAccount ||
+        !ledgerEntry.transaction.toAccount
+    ) {
+        throw new ApiError(500, "Transaction details are unavailable")
+    }
+
+    const transactionDetails = {
+
+        ledgerEntryId: ledgerEntry._id,
+        transactionId: ledgerEntry.transaction._id,
+        amount: ledgerEntry.amount,
+        currency: ledgerEntry.account.currency,
+        type: ledgerEntry.type,
+        status: ledgerEntry.transaction.status,
+        accountType: ledgerEntry.account.accountType,
+        nickname: ledgerEntry.account.nickname,
+        senderAccountNumber: ledgerEntry.transaction.fromAccount.accountNumber,
+        receiverAccountNumber: ledgerEntry.transaction.toAccount.accountNumber,
+        createdAt: ledgerEntry.createdAt
+    }
+
+    return res
+    .status(200)
+    .json(new ApiResponse(
+        200,
+        transactionDetails,
+        "User transaction details fetched successfully"
+    ));
+
+});

@@ -30,6 +30,8 @@ const transactionSchema = new mongoose.Schema({
             message: "Amount must be a safe integer"
         },
     },
+    toVaultoraId: String,
+    destinationReferenceHash: String,
     idempotencyKey: {
         type: String,
         required: [true, "Idempotency Key is required for creating a transaction"],

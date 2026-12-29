@@ -2,6 +2,10 @@ import mongoose from "mongoose";
 
 import { randomInt, createHmac, timingSafeEqual } from "node:crypto";
 
+import { AccountClosureRequest } from "../models/accountClosureRequest.model.js";
+import { Transaction } from "../models/transaction.model.js";
+import { validateNickname } from "../utils/validateNickname.js";
+import { validateString } from "../utils/validateString.js";
 import { Account } from "../models/account.model.js";
 import { User } from "../models/users.model.js";
 
@@ -851,3 +855,167 @@ export {
     getAccountDetails,
 
 }
+
+const getCustomerAccountFilter = (req) => {
+    const { accountId } = req.params;
+
+    if (!mongoose.isObjectIdOrHexString(accountId)) {
+        throw new ApiError(400, "Invalid account ID");
+    }
+
+    return {
+        _id: accountId,
+        user: req.user.userId,
+        accountType: { $in: ["SAVINGS", "CURRENT"] }
+    };
+};
+
+
+export const updateAccountNickname = asyncHandler(async (req, res) => {
+    const filter = getCustomerAccountFilter(req);
+    const nickname = validateNickname(req.body?.nickname);
+
+    const account = await Account.findOneAndUpdate(
+        { ...filter, status: { $in: ["ACTIVE", "FROZEN"] } },
+        { $set: { nickname } },
+        { returnDocument: "after", runValidators: true }
+    ).select("nickname");
+
+    if (!account) {
+        throw new ApiError(404, "Account not found or unavailable");
+    }
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        { accountId: account._id, nickname: account.nickname },
+        "Account nickname updated successfully"
+    ));
+});
+
+
+export const setPrimaryAccount = asyncHandler(async (req, res) => {
+    const filter = getCustomerAccountFilter(req);
+    const session = await mongoose.startSession();
+
+    try {
+        await session.withTransaction(async () => {
+            const account = await Account.findOne({
+                ...filter,
+                status: "ACTIVE"
+            }).select("isPrimary").session(session);
+
+            if (!account) {
+                throw new ApiError(404, "Active account not found");
+            }
+
+            if (account.isPrimary) {
+                return;
+            }
+
+            await Account.updateOne(
+                { user: filter.user, isPrimary: true },
+                { $set: { isPrimary: false } },
+                { session }
+            );
+
+            const result = await Account.updateOne(
+                { ...filter, status: "ACTIVE" },
+                { $set: { isPrimary: true } },
+                { session }
+            );
+
+            if (!result.modifiedCount) {
+                throw new ApiError(409, "Unable to switch primary account");
+            }
+        });
+    } catch (error) {
+        if (error.code === 11000 || error.code === 112 || error.hasErrorLabel?.("TransientTransactionError")) {
+            throw new ApiError(409, "Primary account changed. Please retry");
+        }
+
+        throw error;
+    } finally {
+        await session.endSession();
+    }
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        { accountId: filter._id, isPrimary: true },
+        "Primary account selected successfully"
+    ));
+});
+
+
+export const requestAccountClosure = asyncHandler(async (req, res) => {
+    const filter = getCustomerAccountFilter(req);
+    let reason;
+
+    if (req.body?.reason !== undefined) {
+        reason = validateString(req.body.reason, "reason");
+
+        if (reason.length > 500) {
+            throw new ApiError(400, "Reason cannot exceed 500 characters");
+        }
+    }
+
+    const session = await mongoose.startSession();
+    let request;
+
+    try {
+        await session.withTransaction(async () => {
+            const account = await Account.findOneAndUpdate(
+                { ...filter, status: "ACTIVE" },
+                { $inc: { ledgerVersion: 1 } },
+                { session, returnDocument: "after" }
+            );
+
+            if (!account) {
+                throw new ApiError(404, "Active account not found");
+            }
+
+            if (account.isPrimary && await Account.exists({
+                user: filter.user,
+                _id: { $ne: account._id },
+                accountType: filter.accountType,
+                status: "ACTIVE"
+            }).session(session)) {
+                throw new ApiError(409, "Switch your primary account first");
+            }
+
+            if (await account.getBalance(session) !== 0) {
+                throw new ApiError(409, "Account balance must be zero");
+            }
+
+            const pendingTransaction = await Transaction.exists({
+                status: "PENDING",
+                $or: [{ fromAccount: account._id }, { toAccount: account._id }]
+            }).session(session);
+
+            if (pendingTransaction) {
+                throw new ApiError(409, "Account has pending transactions");
+            }
+
+            request = new AccountClosureRequest({
+                account: account._id,
+                user: filter.user,
+                reason
+            });
+
+            await request.save({ session });
+        });
+    } catch (error) {
+        if (error.code === 11000) {
+            throw new ApiError(409, "Account closure request already pending");
+        }
+
+        throw error;
+    } finally {
+        await session.endSession();
+    }
+
+    return res.status(201).json(new ApiResponse(
+        201,
+        { requestId: request._id, accountId: request.account, status: request.status },
+        "Account closure requested successfully"
+    ));
+});

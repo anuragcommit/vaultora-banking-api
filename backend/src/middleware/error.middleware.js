@@ -14,13 +14,13 @@ const errorHandler = (err, req, res, next) => {
         : 500
       );
 
-    const message = error.message || "Internal server Error";
+    const message = statusCode >= 500 ? "Internal server error" : error.message;
 
     error = new ApiError(
       statusCode,
       message,
-      error?.errors || [],
-      err.stack
+      statusCode >= 500 ? [] : error?.errors || [],
+      statusCode >= 500 ? undefined : err.stack
     );
   }
 

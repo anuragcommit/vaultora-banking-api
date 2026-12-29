@@ -2,7 +2,7 @@ import { getMyProfile, completeOnboarding, saveOnboardingDraft, checkVaultoraIdA
 import { Router } from "express";
 import jwtVerify from "../middleware/auth.middleware.js";
 import { requireCompleteProfile } from "../middleware/requireCompleteProfile.middleware.js";
-import rateLimit from "express-rate-limit";
+import {rateLimit} from "express-rate-limit";
 
 
 const router = Router();
