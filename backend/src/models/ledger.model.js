@@ -14,6 +14,10 @@ const ledgerSchema = new mongoose.Schema({
         required: [true, "Ledger amount is required"],
         min: [1, "Ledger amount must be positive"],
         immutable: true,
+        validate: {
+            validator: Number.isSafeInteger,
+            message: "Ledger amount must be a safe integer"
+        }
     },
     transaction: {
         type: mongoose.Schema.Types.ObjectId,
@@ -42,6 +46,11 @@ ledgerSchema.index(
         unique: true
     }
 );
+
+ledgerSchema.index({
+    account: 1,
+    createdAt: -1
+});
 
 
 function preventLedgerModification() {

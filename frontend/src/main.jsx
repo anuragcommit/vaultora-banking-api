@@ -181,6 +181,7 @@ function App() {
     dark = useDark(),
     user = useSession((s) => s.user),
     complete = useSession((s) => s.profile?.profileStatus === "COMPLETED");
+  const authPage = user ? <Navigate to="/accounts" replace /> : <Auth />;
   const path = location.pathname.toLowerCase().replace(/\/$/, "") || "/";
   const title = path.startsWith("/learn/")
     ? path.split("/").pop() + " · Learn"
@@ -242,12 +243,8 @@ function App() {
             path="/forgot-password"
             element={user ? <Navigate to="/accounts" replace /> : <Recovery />}
           />
-          <Route
-            element={user ? <Navigate to="/accounts" replace /> : <Auth />}
-          >
-            <Route path="login" />
-            <Route path="register" />
-          </Route>
+          <Route path="login" element={authPage} />
+          <Route path="register" element={authPage} />
           <Route element={<Protected />}>
             <Route path="onboarding" element={<Onboarding />} />
             <Route element={<Bank />}>

@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 
-import {randomInt, createHmac, timingSafeEqual} from "node:crypto";
+import { randomInt, createHmac, timingSafeEqual } from "node:crypto";
 
 import { Account } from "../models/account.model.js";
 import { User } from "../models/users.model.js";
@@ -10,6 +10,8 @@ import { AccountOpeningOtp } from "../models/accountOpeningOtp.model.js";
 import { ACCOUNT_CONFIG } from "../config/account.config.js";
 
 import { generateAccountNumber } from "../utils/generateAccountNumber.js";
+import { formatAccountDetails } from '../utils/formatAccountDetails.js';
+import { CustomerProfile } from '../models/customerProfile.model.js';
 
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -690,26 +692,29 @@ const createAccount = asyncHandler(async (req, res) => {
 
 
 const getUserAccounts = asyncHandler(async (req, res) => {
+
     const accounts = await Account.find({
         user: req.user.userId,
         status: { $in: ["ACTIVE", "FROZEN"] }
     }).sort({ isPrimary: -1, createdAt: 1 });
 
-    const details = await Promise.all(accounts.map(async account => ({
-        accountId: account._id,
-        accountNumber: account.accountNumber,
-        accountType: account.accountType,
-        nickname: account.nickname,
-        purpose: account.purpose,
-        currency: account.currency,
-        status: account.status,
-        isPrimary: account.isPrimary,
-        balance: await account.getBalance(),
-        createdAt: account.createdAt
-    })));
+    const details = await Promise.all(accounts.map(async account => {
 
-    return res.status(200).json(new ApiResponse(200, details, "Accounts fetched successfully"));
+        const balance = await account.getBalance();
+
+        return formatAccountDetails(account, balance);
+    })
+    );
+
+    return res
+        .status(200)
+        .json(new ApiResponse(
+            200,
+            details,
+            "Accounts fetched successfully"
+        ));
 });
+
 
 const getAccountBalance = asyncHandler(async (req, res) => {
     const { accountId } = req.params;
@@ -729,6 +734,7 @@ const getAccountBalance = asyncHandler(async (req, res) => {
         balance: await account.getBalance()
     }, "Account balance fetched successfully"));
 });
+
 
 const getAccountEligibility = asyncHandler(async (req, res) => {
 
@@ -782,10 +788,66 @@ const getAccountEligibility = asyncHandler(async (req, res) => {
 });
 
 
+const getAccountDetails = asyncHandler(async (req, res) => {
+    const userId = req.user?.userId;
+    if (!userId) {
+        throw new ApiError(401, "Not authenticated. Please login again")
+    }
+
+    const { accountId } = req.params;
+    if (!accountId || !mongoose.isObjectIdOrHexString(accountId)) {
+        throw new ApiError(400, "Valid acoount id is requied");
+    }
+
+    const account = await Account.findOne({
+        _id: accountId,
+        user: userId
+    }).populate("user", "name");
+
+    if (!account) {
+        throw new ApiError(404, "Account not found");
+    }
+
+    const [financialSummary, customerProfile] = await Promise.all([
+        account.getFinancialSummary(),
+        CustomerProfile.findOne({ user: userId })
+            .select("customerId vaultoraId")
+            .lean()
+    ])
+
+    const accountDetails = {
+        ...formatAccountDetails(account, financialSummary.balance),
+
+        accountHolder: account.user?.name ?? null,
+        customerId: customerProfile?.customerId ?? null,
+        vaultoraId: customerProfile?.vaultoraId ?? null,
+        financialSummary
+
+    }
+
+
+
+    return res
+        .status(200)
+        .json(new ApiResponse(
+            200,
+            accountDetails,
+            "User account details fetched successfully"
+        ));
+});
+
+
+
+
+
+
+
 export {
     getUserAccounts,
     getAccountBalance,
     createAccount,
     getAccountEligibility,
     sendAccountOpeningOTP,
+    getAccountDetails,
+
 }

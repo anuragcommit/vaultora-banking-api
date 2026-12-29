@@ -124,8 +124,11 @@ accountSchema.index({
     status: 1
 });
 
-accountSchema.methods.getBalance = async function (session) {
-    const balanceData = await Ledger.aggregate([
+
+
+accountSchema.methods.getFinancialSummary = async function (session) {
+
+    const summary = await Ledger.aggregate([
         { $match: { account: this._id } },
         {
             $group: {
@@ -147,23 +150,45 @@ accountSchema.methods.getBalance = async function (session) {
                             0
                         ]
                     }
-                }
+                },
+                transactionCount: { $sum: 1 },
+                lastTransactionAt: { $max: "$createdAt" }
             }
         },
         {
             $project: {
                 _id: 0,
+                totalCredit: 1,
+                totalDebit: 1,
+                transactionCount: 1,
+                lastTransactionAt: 1,
                 balance: { $subtract: ["$totalCredit", "$totalDebit"] }
             }
         }
-    ])
+    ]).session(session ?? null);
 
-    if (balanceData.length === 0) {
-        return 0
+    if (summary.length === 0) {
+        return {
+            balance: 0,
+            totalCredit: 0,
+            totalDebit: 0,
+            transactionCount: 0,
+            lastTransactionAt: null
+        };
     }
 
-    return balanceData[0].balance
+    return summary[0];
 }
+
+
+accountSchema.methods.getBalance = async function (session) {
+
+    const summary = await this.getFinancialSummary(session);
+
+    return summary.balance;
+
+};
+
 
 
 const Account = mongoose.model("Account", accountSchema);

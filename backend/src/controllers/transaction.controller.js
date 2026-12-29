@@ -6,6 +6,7 @@ import { Account } from "../models/account.model.js";
 import { asyncHandler } from "../utils/asynchandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
+import { parseDate } from '../utils/parseDate.js';
 
 
 
@@ -773,5 +774,191 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
 
 }
 );
+
+
+export const getTransactionHistory = asyncHandler(async (req, res) => {
+
+    const userId = req.user?.userId;
+    if (!userId) {
+        throw new ApiError(401, "Not authenticated. Please login again");
+    }
+
+    const { page = "1", limit = "10", accountId, type, startDate, endDate } = req.query;
+
+    const pageNumber = Number(page);
+    const limitNumber = Number(limit);
+
+    if (
+        typeof page !== "string" ||
+        typeof limit !== "string" ||
+        !Number.isSafeInteger(pageNumber) ||
+        !Number.isSafeInteger(limitNumber) ||
+        pageNumber < 1 ||
+        limitNumber < 1 ||
+        limitNumber > 100
+    ) {
+        throw new ApiError(400, "Invalid page and limit filter");
+    }
+
+    const skip = (pageNumber - 1) * limitNumber;
+
+    if (!Number.isSafeInteger(skip)) {
+        throw new ApiError(400, "Page number is too large");
+    }
+
+    const accountFilter = {
+        user: userId
+    }
+
+    if (accountId !== undefined) {
+
+        if (!mongoose.isObjectIdOrHexString(accountId)) {
+            throw new ApiError(400, "Invalid account id");
+        }
+
+        accountFilter._id = accountId;
+    }
+
+
+    const accounts = await Account.find(accountFilter).select("_id").lean()
+
+    if (accountId !== undefined && accounts.length === 0) {
+        throw new ApiError(404, "Account not found");
+    }
+
+    const accountIds = accounts.map((account) => account._id);
+
+    const filter = { account: { $in: accountIds } };
+
+    if (type !== undefined) {
+
+        const transactionType = validateString(
+            type,
+            "Transaction type"
+        ).toUpperCase();
+
+        if (!["CREDIT", "DEBIT"].includes(transactionType)) {
+            throw new ApiError(400, "Invalid transaction type");
+        }
+
+        filter.type = transactionType;
+    }
+
+
+    if (startDate !== undefined || endDate !== undefined) {
+
+        filter.createdAt = {};
+
+        if (startDate !== undefined) {
+            filter.createdAt.$gte = parseDate(startDate);
+        }
+
+        if (endDate !== undefined) {
+
+            const end = parseDate(endDate);
+
+            end.setUTCDate(end.getUTCDate() + 1);
+
+            filter.createdAt.$lt = end;
+        }
+
+        if (
+            startDate !== undefined &&
+            endDate !== undefined &&
+            filter.createdAt.$gte >= filter.createdAt.$lt
+        ) {
+            throw new ApiError(
+                400,
+                "Start date cannot be after end date"
+            );
+        }
+    }
+
+    const [ledgerEntries, totalTransactions] = await Promise.all([
+
+        Ledger.find(filter)
+            .select("account transaction amount type createdAt")
+            .populate({
+                path: "account",
+                select: "accountNumber nickname accountType currency"
+            })
+            .populate({
+                path: "transaction",
+                select: "fromAccount toAccount status",
+
+                populate: [
+                    {
+                        path: "fromAccount",
+                        select: "accountNumber"
+                    },
+
+                    {
+                        path: "toAccount",
+                        select: "accountNumber"
+                    }
+                ]
+            })
+
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(limitNumber)
+            .lean(),
+
+        Ledger.countDocuments(filter)
+    ]);
+
+    const transactions = ledgerEntries.map((entry) => {
+
+        const transaction = entry.transaction;
+
+        const isCredit = entry.type === "CREDIT";
+
+        const counterpartyAccount = isCredit
+            ? transaction?.fromAccount
+            : transaction?.toAccount;
+
+        return {
+            ledgerEntryId: entry._id,
+            transactionId: transaction?._id ?? null,
+
+            accountId: entry.account?._id ?? null,
+            accountNumber: entry.account?.accountNumber ?? null,
+            accountType: entry.account?.accountType ?? null,
+            nickname: entry.account?.nickname ?? null,
+
+            counterpartyAccountNumber:
+                counterpartyAccount?.accountNumber ?? null,
+
+            amount: entry.amount,
+            currency: entry.account?.currency ?? null,
+            type: entry.type,
+            status: transaction?.status ?? null,
+            createdAt: entry.createdAt
+        };
+    });
+
+    const totalPages = Math.ceil(totalTransactions / limitNumber);
+
+    const pagination = {
+        currentPage: pageNumber,
+        limit: limitNumber,
+        totalTransactions,
+        totalPages,
+        hasNextPage: pageNumber < totalPages,
+        hasPreviousPage: pageNumber > 1
+    };
+
+    return res
+        .status(200)
+        .json(new ApiResponse(
+            200,
+            {
+                transactions,
+                pagination
+            },
+            "Transaction history fetched successfully"
+        ));
+
+});
 
 
