@@ -13,14 +13,17 @@ async function post(path, body, method = "post", signal) {
     data: body,
     signal,
   });
-  if (!data?.success || !data.data) throw new Error("Unexpected response");
+  const nullable = method === "delete" ||
+    (method === "get" && path.endsWith("/closure-request"));
+  if (!data?.success || (!nullable && data.data == null))
+    throw new Error("Unexpected response");
   return data;
 }
 export const sendOtp = (email) => post("/users/send-otp", { email });
 export const register = (body) => post("/users/register", body);
 export const currentUser = () => post("/users/current-user", {});
 export const login = (body) => post("/users/login", body);
-async function authenticated(path, body = {}, method = "post", signal) {
+export async function authenticated(path, body = {}, method = "post", signal) {
   const user = useSession.getState().user;
   try {
     const result = await post(

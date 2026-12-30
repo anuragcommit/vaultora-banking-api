@@ -231,3 +231,133 @@
     padding-top: 68px;
   }
 }
+.access:before {
+  background:
+    radial-gradient(
+      ellipse at 50% 44%,
+      color-mix(in srgb, var(--primary) 15%, transparent),
+      transparent 56%
+    ),
+    var(--ambient);
+  border-radius: 0 46px 46px 0;
+}
+.access.joining:before {
+  border-radius: 46px 0 0 46px;
+}
+.entryTag {
+  font-size: 11px;
+  color: var(--primary);
+  font-weight: 750;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.access .form-frame {
+  width: min(89%, 436px);
+}
+.access .access-brand h2 {
+  letter-spacing: -0.055em;
+}
+.access .access-step:after {
+  content: "";
+  display: block;
+  margin-top: 9px;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    var(--primary) 49%,
+    transparent 49% 51%,
+    var(--border) 51%
+  );
+  border-radius: 6px;
+}
+.access .access-step[data-verified="true"]:after {
+  background: var(--primary);
+}
+.access .auth .field {
+  background: color-mix(in srgb, var(--bg) 45%, var(--card));
+  border-radius: 13px;
+}
+.access .auth .field:focus-within {
+  background: var(--card);
+  border-color: var(--primary);
+}
+.access .auth .btn:not(.secondary) {
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--primary) 14%, transparent);
+}
+.setup.access .form-frame {
+  width: min(90%, 510px);
+}
+.setup .reviewBlock {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 17px;
+  background: color-mix(in srgb, var(--bg) 48%, var(--card));
+}
+.setup .reviewBlock dl {
+  border: none;
+  padding: 10px 0 0;
+  gap: 7px;
+  font-size: 14px;
+}
+.setup dd,
+.setup h2 {
+  overflow-wrap: anywhere;
+}
+.setup .reviewBlock .row {
+  color: var(--primary);
+}
+.idSuffix {
+  background: var(--tint);
+  color: var(--primary);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .setup .reviewBlock dl {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .setup .reviewBlock dd {
+    text-align: left;
+    margin-bottom: 6px;
+  }
+  .access .auth form {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .access .btn {
+    transition:
+      transform 0.2s,
+      box-shadow 0.2s;
+  }
+  .access .btn:active {
+    transform: scale(0.985);
+  }
+}
+@media (min-width: 821px) and (max-height: 850px) {
+  .setup.access .auth {
+    padding: 0;
+  }
+  .setup .reviewBlock {
+    padding: 8px 14px;
+  }
+  .setup .reviewBlock dl {
+    gap: 2px 10px;
+    padding: 4px 0 0;
+    font-size: 13px;
+  }
+  .setup.access .setup-progress {
+    margin-bottom: 8px;
+  }
+  .setup.access fieldset:not([hidden]) {
+    gap: 7px;
+  }
+  .access.joining .auth form {
+    gap: 10px;
+  }
+  .access.joining .auth fieldset {
+    gap: 7px;
+  }
+}

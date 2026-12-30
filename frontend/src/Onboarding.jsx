@@ -23,12 +23,12 @@ const titles = [
   "Review your details",
   "Profile complete",
 ];
-function useAvailability(id, saved) {
+function useAvailability(id) {
   const [result, set] = useState(null),
     [attempt, retry] = useState(0);
   const valid = id && !validate("vaultoraId", id);
   useEffect(() => {
-    if (!valid || id === saved) return;
+    if (!valid) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
@@ -43,10 +43,8 @@ function useAvailability(id, saved) {
       controller.abort();
       set(null);
     };
-  }, [id, valid, saved, attempt]);
+  }, [id, valid, attempt]);
   if (!valid) return {};
-  if (id === saved)
-    return { available: true, message: "Saved to your profile" };
   if (result?.id !== id) return { message: "Checking availability…" };
   if (result.error)
     return {
@@ -103,7 +101,6 @@ export default function Onboarding() {
   const blocked = taken && taken === id;
   const availability = useAvailability(
     step === 1 && !blocked ? id : "",
-    profile.vaultoraId,
   );
   const fields = step === 0 ? personal : financial;
   const reviewing = step === 2;
@@ -169,7 +166,7 @@ export default function Onboarding() {
       );
     } catch (err) {
       const message = errorText(err);
-      if (err.response?.status === 409 && /vaultora id/i.test(message)) {
+      if (err.response?.status === 409 && /vaultora\s*id/i.test(message)) {
         conflict(id);
         go(1);
       } else fail(message);
@@ -214,7 +211,13 @@ export default function Onboarding() {
                     <Details fields={["name", "email"]} data={user} />
                   </>
                 ) : (
-                  <h2 aria-live="polite">{titles[step]}</h2>
+                  <>
+                    {" "}
+                    <h2 aria-live="polite">{titles[step]}</h2>
+                    {step === 1 && (
+                      <p>Choose the ID people will use to send you money.</p>
+                    )}
+                  </>
                 )}
                 {step === 0 && (
                   <Details fields={["name", "email"]} data={user} />
@@ -243,7 +246,7 @@ export default function Onboarding() {
                     {blocked
                       ? "Already taken. Try another ID."
                       : availability.message ||
-                        "Include @vaultora at the end of your ID."}{" "}
+                        "The @vaultora suffix is added automatically."}{" "}
                     {availability.retry && (
                       <button
                         type="button"
@@ -262,7 +265,7 @@ export default function Onboarding() {
                       ["Professional details", work],
                       ["Vaultora ID", ["vaultoraId"]],
                     ].map(([label, keys], i) => (
-                      <section key={label}>
+                      <section className="reviewBlock" key={label}>
                         <div className="row">
                           <strong>{label}</strong>
                           <button

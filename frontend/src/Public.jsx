@@ -47,7 +47,10 @@ export function Field({
           <button
             className="icon"
             type="button"
-            aria-label={(visible ? "Hide " : "Show ") + label}
+            aria-label={
+              (visible ? "Hide " : "Show ") +
+              (name === "confirm" ? "Confirm password" : label)
+            }
             onClick={() => {
               set(!visible);
               onVisibility?.(!visible);
@@ -95,9 +98,9 @@ export default function Auth() {
             <Constellation />
           </div>
           <h2 className={shown !== signup ? "leaving" : ""} key={shown}>
-            {shown ? "Every ambition" : "Back to where"}
+            {shown ? "Make Vaultora" : "Your money."}
             <br />
-            {shown ? "starts somewhere." : "your money moves."}
+            {shown ? "yours." : "Your control."}
           </h2>
         </div>
         <div className="form-side" inert={moving || shown !== signup}>
@@ -124,6 +127,7 @@ function Credentials({ signup, react, leaving, commands }) {
     [busy, setBusy] = useState(false);
   const navigate = useNavigate(),
     signIn = useSession((s) => s.signIn);
+  const [match, setMatch] = useState(null);
   const [sentTo, setSentTo] = useState("");
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
@@ -203,19 +207,30 @@ function Credentials({ signup, react, leaving, commands }) {
       onInvalid={() => react("error")}
       onSubmit={submit}
       onChange={(e) => {
+        if (signup && ["confirm", "password"].includes(e.target.name)) {
+          const { confirm, password } = e.currentTarget.elements;
+          setMatch(confirm.value ? confirm.value === password.value : null);
+        }
         if (e.target.name === "email") {
           setSentTo("");
         }
       }}
     >
+      <span className="entryTag">
+        {signup ? "New to Vaultora" : "Vaultora banking"}
+      </span>
       <h2>{signup ? "Create your profile" : "Welcome back"}</h2>
       <p>
         {signup
-          ? "Start your Vaultora journey."
+          ? "Enter your details, then verify your email."
           : "Sign in to continue to Vaultora."}
       </p>
       {signup && (
-        <div className="access-step" aria-live="polite">
+        <div
+          data-verified={!!sentTo}
+          className="access-step"
+          aria-live="polite"
+        >
           {sentTo
             ? "Step 2 of 2 · Verify email"
             : "Step 1 of 2 · Profile details"}
@@ -248,7 +263,21 @@ function Credentials({ signup, react, leaving, commands }) {
         {signup && (
           <Field
             name="confirm"
-            label="Confirm password"
+            label={
+              <>
+                Confirm password{" "}
+                <small
+                  aria-live="polite"
+                  style={{ color: match ? "var(--credit)" : "var(--debit)" }}
+                >
+                  {match === null
+                    ? ""
+                    : match
+                      ? "✓ Matched"
+                      : "Check both passwords"}
+                </small>
+              </>
+            }
             type="password"
             onVisibility={(visible) => react(visible ? "away" : "cover")}
             icon={LockKeyhole}

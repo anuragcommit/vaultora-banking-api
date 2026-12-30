@@ -10,6 +10,8 @@ import { errorHandler } from './middleware/error.middleware.js';
 import transactionRouter from './routes/transaction.routes.js'
 import profileRouter from './routes/profile.routes.js'
 import favouriteRouter from './routes/favourite.routes.js'
+import notificationRouter from "./routes/notification.routes.js";
+import notificationPreferenceRouter from "./routes/notificationPreference.routes.js";
 import cors from 'cors';
 
 const app = express();
@@ -41,6 +43,8 @@ app.use("/api/users", userRouter)
 app.use("/api/accounts", accountRouter);
 app.use("/api/transactions", transactionRouter);
 app.use("/api/favourites", favouriteRouter);
+app.use("/api/notifications", notificationRouter);
+app.use("/api/notification-preferences", notificationPreferenceRouter);
 app.use('/api/profile', profileRouter)
 
 

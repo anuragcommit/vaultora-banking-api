@@ -54,19 +54,19 @@ export function AccountCard({ account: a, opening = false }) {
   return (
     <div className="balance account-card stack">
       <div className="row">
-        <strong>{privacy ? "••••" : a.nickname || "Account"}</strong>
-        <span className="badge" data-status={a.status}>
-          {a.status}
-        </span>
+        <strong className="truncate">{privacy ? "••••" : a.nickname || "Account"}</strong>
+        <div className="flex items-center gap-1.5">
+          {a.isPrimary && (
+            <span className="badge primary-badge">Primary</span>
+          )}
+          <span className="badge" data-status={a.status}>
+            {a.status}
+          </span>
+        </div>
       </div>
       <small>
         {a.accountType ? readable(a.accountType) : "Type unavailable"} ·{" "}
-        {a.currency} ·{" "}
-        {a.isPrimary
-          ? "Primary"
-          : a.isPrimary === false
-            ? "Secondary"
-            : "Primary status unavailable"}
+        {a.currency}
       </small>
       <Identifier id={a.accountNumber} />
       <div className="row">
@@ -96,52 +96,95 @@ export function AccountCard({ account: a, opening = false }) {
   );
 }
 
-export function Create() {
+export function useAccountEligibility() {
+  const user = useSession((s) => s.user);
+  const profile = useSession((s) => s.profile);
+  const cached = useSession((s) => s.eligibility);
+  const setEligibility = useSession((s) => s.setEligibility);
+  useEffect(() => {
+    if (
+      !user ||
+      user.systemUser ||
+      profile?.profileStatus !== "COMPLETED" ||
+      cached !== null
+    )
+      return;
+    let active = true;
+    eligibility()
+      .then(({ data }) => {
+        if (active) setEligibility(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user, profile?.profileStatus, cached, setEligibility]);
+  return cached;
+}
+
+export function Create({ count = 0, preselectType = "" }) {
   const user = useSession((s) => s.user);
   const [open, set] = useState(false);
   const privacy = useOutletContext();
   const complete = useSession((s) => s.profile.profileStatus === "COMPLETED");
+  const limits = useAccountEligibility();
   if (user.systemUser) return null;
   if (!complete)
     return (
       <Link
-        className="btn"
+        className="btn compact-btn"
         to="/onboarding"
         aria-label="Complete Profile to open a new account"
       >
-        <Plus />
-        New account
+        <Plus size={16} />
+        Complete profile to open account
       </Link>
     );
+  if (limits && (!limits.canCreateAccount || limits.remainingAccounts === 0))
+    return null;
+  const label =
+    count === 0
+      ? "Open your first account"
+      : limits?.currentAvailable && !limits?.savingsAvailable
+        ? "Open Current Account"
+        : limits?.savingsAvailable && !limits?.currentAvailable
+          ? "Open Savings Account"
+          : "New account";
+  const btnClass = count === 0 ? "btn" : "btn secondary compact-btn";
   return (
     <>
       <button
-        className="btn"
+        type="button"
+        className={btnClass}
         disabled={privacy}
         title={privacy ? "Turn off privacy mode to open an account" : undefined}
         onClick={() => set(true)}
       >
-        <Plus />
-        New account
+        <Plus size={16} />
+        {label}
       </button>
       {open &&
         createPortal(
-          <Application close={() => set(false)} user={user} />,
+          <Application
+            close={() => set(false)}
+            user={user}
+            initialType={preselectType}
+          />,
           document.querySelector(".app"),
         )}
     </>
   );
 }
 
-function Application({ user, close }) {
+function Application({ user, close, initialType = "" }) {
   const modal = useRef(null),
     lock = useRef(false);
   const navigate = useNavigate();
-  const [step, go] = useState(0),
-    [limits, setLimits] = useState(null),
+  const [step, go] = useState(initialType ? 1 : 0),
+    [limits, setLimits] = useState(useSession.getState().eligibility),
     [error, fail] = useState(""),
     [busy, wait] = useState(false);
-  const [accountType, choose] = useState(""),
+  const [accountType, choose] = useState(initialType),
     [nickname, name] = useState(""),
     [purpose, pick] = useState(""),
     [termsAccepted, accept] = useState(false);

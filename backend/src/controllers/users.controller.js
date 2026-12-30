@@ -1,3 +1,5 @@
+import { cookieOptions, loginCookieOptions } from "../utils/cookieOptions.js";
+import { notifyUser } from "../services/notification.service.js";
 import { verificationTemplate } from "../templates/loginAlert.template.js";
 import { User } from '../models/users.model.js'
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
@@ -142,12 +144,13 @@ const registerUser = asyncHandler(async (req, res) => {
 
 const loginUser = asyncHandler(async (req, res) => {
 
-    const { email, password } = req.body;
-    if (!email || !password) {
+    const { email, password } = req.body || {};
+
+    if (typeof email !== "string" || typeof password !== "string" || !/\S/.test(password)) {
         throw new ApiError(400, "Email and Password is required");
     }
 
-        const sanitizedEmail = normalizeEmail(email);
+    const sanitizedEmail = normalizeEmail(email);
 
 
     const user = await User.findOne({ email: sanitizedEmail }).select("+password +systemUser");
@@ -177,23 +180,15 @@ const loginUser = asyncHandler(async (req, res) => {
         { expiresIn: '15m' }
     )
 
-    const options = {
-        httpOnly: true,
-        secure: false,
-        sameSite: 'strict',
-        maxAge: 15 * 60 * 1000
-    }
-
     const loginDetails = getLoginDetails(req);
 
-    sendLoginEmail(user.name, user.email, loginDetails)
-        .catch((error) => {
-            console.error("Login email failed:", error.message);
-        });
+    notifyUser(user._id, "LOGIN_ALERT", {
+        sendEmail: () => sendLoginEmail(user.name, user.email, loginDetails)
+    });
 
     return res
         .status(200)
-        .cookie("token", token, options)
+        .cookie("token", token, loginCookieOptions)
         .json(new ApiResponse(
             200,
             loggedInUser,
@@ -243,15 +238,9 @@ const getCurrentUser = asyncHandler(async (req, res) => {
 
 const logoutUser = asyncHandler(async (req, res) => {
 
-    const options = {
-        httpOnly: true,
-        secure: false,
-        sameSite: "strict",
-    };
-
     return res
         .status(200)
-        .clearCookie("token", options)
+        .clearCookie("token", cookieOptions)
         .json(new ApiResponse(
             200,
             {},
@@ -335,16 +324,12 @@ const updatePassword = asyncHandler(async (req, res) => {
     user.password = newPassword;
     await user.save();
 
-    const options = {
-        httpOnly: true,
-        secure: false,
-        sameSite: "strict",
-    };
+    notifyUser(user._id, "PASSWORD_CHANGED");
 
 
     return res
         .status(200)
-        .clearCookie("token", options)
+        .clearCookie("token", cookieOptions)
         .json(new ApiResponse(
             200,
             {},
@@ -598,17 +583,13 @@ const resetPassword = asyncHandler(async (req, res) => {
         );
     }
 
-    const options = {
-        httpOnly: true,
-        secure: false,
-        sameSite: "strict"
-    }
 
+    notifyUser(user._id, "PASSWORD_RESET");
 
     // 15. Clear current authentication cookie
     return res
         .status(200)
-        .clearCookie("token", options)
+        .clearCookie("token", cookieOptions)
         .json(
             new ApiResponse(
                 200,

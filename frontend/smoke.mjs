@@ -48,6 +48,9 @@ try {
         reads++;
         return ok(accounts);
       }
+      if (path.endsWith("/closure-request")) return ok(null);
+      const details = accounts.find(a=>path==="/api/accounts/"+a.accountId)
+      if(details)return ok({...details,financialSummary:{totalCredit:5000,totalDebit:5000-details.balance}})
       const a = accounts.find(
         (a) => path === "/api/accounts/" + a.accountId + "/balance",
       );
@@ -69,6 +72,11 @@ try {
     if (path.endsWith("/forgot-password") || path.endsWith("/reset-password"))
       return ok();
     if (path.startsWith("/api/transactions")) {
+      if(route.request().method()==="GET"){
+        const transactions=keys.slice(1).map((k,i)=>({ledgerEntryId:String(i),transactionId:k,type:"DEBIT",amount:1200,accountNumber:accounts[0].accountNumber,createdAt:new Date(),status:"COMPLETED",counterpartyAccountNumber:"VLT2011234567890"}))
+        if(path==="/api/transactions")return ok({transactions,pagination:{totalTransactions:transactions.length,totalPages:1}})
+        return ok(transactions[0])
+      }
       const funding = path.endsWith("/initial-funds");
       assert.deepEqual(
         Object.keys(body).sort(),
@@ -454,7 +462,12 @@ try {
     await check();
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
-    const nav = (path) => page.locator('nav a[href="/' + path + '"]').click();
+    const nav = async (path) => {
+      const link = page.locator('nav a[href="/' + path + '"]');
+      if (await link.isVisible()) return link.click();
+      await page.locator("summary.avatar").click();
+      await page.locator('.profile-menu a[href="/' + path + '"]').click();
+    };
     await click("Privacy mode");
     await page.locator('a.shortcut[href="/transfer"]').click();
     await page.locator(".payment select").waitFor();
@@ -493,7 +506,7 @@ try {
     await nav("accounts");
     await page.getByLabel("Select account").selectOption({index:0});
     const flow=page.locator(".session-flow");
-    await flow.getByText("₹2,400",{exact:true}).waitFor();
+    await flow.locator(".flow-values").getByText("₹2,400",{exact:true}).waitFor();
     await click("Credit"); await flow.locator(".flow-none").waitFor();
     await click("Debit"); await click("Custom");
     await flow.locator(".cash-bars button").last().focus();
@@ -588,7 +601,7 @@ try {
     assert.equal(await page.locator('nav a[href="/dashboard"]').count(), 0);
     await nav("settings");
     await page.locator(".settings").waitFor();
-    await click("Notifications");await page.getByText("Credit alerts",{exact:false}).waitFor();
+    await click("Payments");await page.getByText("Manage favourites").waitFor();
     await click("Account preferences");await check();await click("Login & devices");
     await page.waitForFunction(() => {
       const footer = document

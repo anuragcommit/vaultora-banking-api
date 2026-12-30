@@ -1,11 +1,9 @@
 import VaultoraLogo from "./Art";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
-  ArrowDownLeft,
   ArrowUpRight,
-  Eye,
   EyeOff,
   Check,
   Plus,
@@ -14,269 +12,152 @@ import {
   LockKeyhole,
   Repeat2,
   BookOpen,
-  RotateCcw,
+  PiggyBank,
+  BriefcaseBusiness,
+  ArrowDownLeft,
+  TrendingUp,
+  Umbrella,
 } from "lucide-react";
 import Planners from "./Planner";
-import { Developer, useAnchor } from "./Landing";
-import { money } from "./Projection";
+import { useAnchor } from "./Landing";
+import { money, project } from "./Projection";
 
-function Options({ items, value, onChange, label }) {
-  return (
-    <div className="options" role="group" aria-label={label}>
-      {items.map((text, i) => (
-        <button
-          key={text}
-          aria-pressed={value === i}
-          onClick={() => onChange(i)}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
+function useReveal() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const items = root.querySelectorAll("[data-reveal]");
+    if (reduced || typeof IntersectionObserver === "undefined") {
+      items.forEach((el) => el.classList.add("is-visible"));
+      return;
+    }
+    root.classList.add("reveal-ready");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.04, rootMargin: "0px 0px -10px 0px" },
+    );
+    items.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+  return ref;
 }
 
-function Demo() {
-  const [tab, select] = useState(0),
-    [hidden, hide] = useState(false);
-  const value = (n) => (hidden ? "••••" : money(n));
+const accountOptions = [
+  {
+    key: "savings",
+    label: "Savings",
+    title: "Savings Account",
+    code: "VLT1 •••• •••• 0412",
+    subtitle: "Personal goals · Salary · Reserves",
+    description:
+      "Give personal savings, salary or an emergency fund a dedicated place in INR.",
+    features: [
+      "Separate personal savings, education or medical funds",
+      "Lifetime credits, debits and IST cash flow",
+      "Set as primary for Vaultora ID payments",
+    ],
+    limit: "One Savings account · ₹0 opening balance",
+  },
+  {
+    key: "current",
+    label: "Current",
+    title: "Current Account",
+    code: "VLT2 •••• •••• 9370",
+    subtitle: "Business · Daily expenses",
+    description:
+      "Keep business activity and frequent everyday expenses separate from your savings.",
+    features: [
+      "Organise recurring expenses away from savings",
+      "Edit account nickname from Account Details",
+      "Full paginated ledger and printable receipts",
+    ],
+    limit: "One Current account · ₹0 opening balance",
+  },
+];
+
+function AccountExplorer() {
+  const [selected, setSelected] = useState(0);
+  const current = accountOptions[selected];
   return (
-    <section id="features" className="wrap editorial split-story">
-      <div>
-        <span className="kicker">Discover Vaultora</span>
-        <h2>See how money moves.</h2>
-        <p>
-          Switch views to explore the interface. This preview uses illustrative
-          data and never touches an account.
-        </p>
-        <Options
-          items={["Overview", "History", "Transfer", "Receipt"]}
-          value={tab}
-          onChange={select}
-          label="Preview section"
-        />
-      </div>
-      <div className="product">
-        <div className="row">
-          <b className="demo-brand">
-            <VaultoraLogo size={24} />
-            Vaultora
-          </b>
-          <small>Demo data</small>
-        </div>
-        <div className="demo-body" key={tab}>
-          <div className="row">
-            <span>
-              {
-                [
-                  "Savings balance",
-                  "Transaction history",
-                  "Transfer preview",
-                  "Demo receipt · D001",
-                ][tab]
-              }
-            </span>
-            <button
-              className="icon"
-              aria-label={hidden ? "Show demo amounts" : "Hide demo amounts"}
-              onClick={() => hide(!hidden)}
-            >
-              {hidden ? <EyeOff /> : <Eye />}
-            </button>
+    <section
+      id="types"
+      className="wrap editorial story-section explorer-section"
+      data-reveal=""
+    >
+      <div className="explorer-grid">
+        <div className="explorer-copy">
+          <span className="kicker">Accounts</span>
+          <h2>Two accounts. Different purposes.</h2>
+          <p className="explorer-lead">
+            Choose an account that fits the way you manage your money.
+          </p>
+          <div
+            className="options explorer-toggle"
+            role="group"
+            aria-label="Compare account types"
+          >
+            {accountOptions.map((item, i) => (
+              <button
+                type="button"
+                key={item.key}
+                aria-pressed={selected === i}
+                onClick={() => setSelected(i)}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
-          {tab === 0 && (
-            <>
-              <strong>{value(24800)}</strong>
-              <small>INR · •••• 0412 · Primary</small>
-            </>
-          )}
-          {tab === 0 && !hidden && (
-            <div className="mini-flow">
-              <span>Credit ₹4,800</span>
-              <span>Debit ₹2,000</span>
-            </div>
-          )}
-          {tab === 3 ? (
-            <>
-              <strong>{value(1250)}</strong>
-              <p>Completed · Savings 0412 → Current 9370</p>
-              <small>Illustrative transfer · No real funds</small>
-            </>
-          ) : tab === 2 ? (
-            <>
-              <strong>{value(1250)}</strong>
-              <div className="demo-line">
-                Savings · 0412 <ArrowRight /> Current · 9370
-              </div>
-              <a className="text-link" href="#transfer-demo">
-                Try a dry run <ArrowRight />
-              </a>
-            </>
-          ) : (
-            [
-              [false, "Transfer to Current", 1250],
-              [true, "Transfer received", 4800],
-              [false, "Transfer sent", 750],
-            ]
-              .slice(0, tab ? 3 : 2)
-              .map(([credit, label, n]) => (
-                <div key={label} className="demo-line">
-                  <i>{credit ? <ArrowDownLeft /> : <ArrowUpRight />}</i>
-                  {label}
-                  <b>
-                    {credit ? "+" : "−"}
-                    {value(n)}
-                  </b>
-                </div>
-              ))
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function Types() {
-  const [type, set] = useState(0);
-  return (
-    <section className="account-story">
-      <div className="wrap split-story">
-        <div>
-          <span className="kicker">Account types</span>
-          <h2>An account for every purpose.</h2>
-          <Options
-            items={["Savings", "Current"]}
-            label="Compare account types"
-            value={type}
-            onChange={set}
-          />
-          <p>
-            {type
-              ? "Keep business activity or daily expenses separate from your personal savings."
-              : "Give salary, education expenses or an emergency fund a dedicated place."}
-          </p>
-          <p>
-            Open one of each type with a ₹0 starting balance. Both use INR and
-            support simulated transfers.
-          </p>
-          <Link className="btn" to="/register">
-            Create account <ArrowRight />
-          </Link>
+          <p className="explorer-tagline">{current.description}</p>
+          <ul className="explorer-features">
+            {current.features.map((point) => (
+              <li key={point}>
+                <Check size={15} aria-hidden="true" />
+                <span>{point}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="explorer-actions">
+            <Link className="btn" to="/register">
+              Open account <ArrowRight size={16} />
+            </Link>
+            <Link className="btn secondary" to="/demo">
+              Try the demo
+            </Link>
+          </div>
+          <small className="explorer-note">{current.limit}</small>
         </div>
         <div className="card-scene">
-          <div className={"sample-card " + (type ? "current" : "")} key={type}>
-            <div className="row">
+          <div
+            className={
+              selected ? "sample-card current vaultora-card" : "sample-card vaultora-card"
+            }
+            key={current.key}
+          >
+            <div className="card-sheen" aria-hidden="true" />
+            <div className="row card-top">
               <b>Vaultora</b>
-              <VaultoraLogo size={40} />
+              <VaultoraLogo size={38} />
             </div>
-            <div>
+            <div className="card-mid">
               <small>Illustrative account · INR</small>
-              <h3>{type ? "Current" : "Savings"}</h3>
+              <h3>{current.label}</h3>
+              <span className="card-sub">{current.subtitle}</span>
             </div>
-            <div className="row">
-              <code>VLT• •••• •••• {type ? "9370" : "0412"}</code>
-              <small>Demo</small>
+            <div className="row card-bottom">
+              <code>{current.code}</code>
+              <small>Simulated</small>
             </div>
           </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Walkthrough() {
-  const [step, set] = useState(0);
-  const [amount, change] = useState("1250"),
-    [recipient, setRecipient] = useState("9370");
-  const valid =
-    recipient === "9370" &&
-    Number.isInteger(+amount) &&
-    +amount > 0 &&
-    +amount <= 24800;
-  const labels = ["Enter details", "Review", "Confirm", "Receipt"];
-  return (
-    <section id="transfer-demo" className="wrap editorial split-story">
-      <div>
-        <span className="kicker">Money transfers</span>
-        <h2>Follow the money.</h2>
-        <p>
-          See how a transfer moves between two demo accounts. No request is
-          sent.
-        </p>
-        <ol className="steps-demo">
-          {labels.map((l, i) => (
-            <li key={l} aria-current={i === step ? "step" : undefined}>
-              <span>{i < step ? <Check /> : i + 1}</span>
-              {l}
-            </li>
-          ))}
-        </ol>
-      </div>
-      <div className="walk">
-        <div className="row">
-          <strong>Transfer demo</strong>
-          <small>{step + 1} / 4</small>
-        </div>
-        <div className="rail">
-          <span>
-            Savings
-            <br />
-            <b>{money(step === 3 ? 24800 - amount : 24800)}</b>
-          </span>
-          <div className={step === 3 ? "moved" : ""}>
-            <ArrowRight />
-          </div>
-          <span>
-            Current
-            <br />
-            <b>{money(step === 3 ? 4000 + Number(amount) : 4000)}</b>
-          </span>
-        </div>
-        <h3>
-          {
-            [
-              "Enter details",
-              "Review demo transfer",
-              "Ready to confirm?",
-              "Demo receipt · D001",
-            ][step]
-          }
-        </h3>
-        {!step ? (
-          <div className="fields">
-            <label>
-              Recipient account
-              <input
-                value={recipient}
-                onChange={(e) => setRecipient(e.target.value)}
-              />
-            </label>
-            <label>
-              Whole INR
-              <input
-                type="number"
-                min="1"
-                max="24800"
-                value={amount}
-                onChange={(e) => change(e.target.value)}
-              />
-            </label>
-          </div>
-        ) : (
-          <p>
-            {money(+amount)} {step === 3 ? "moved" : "from"} Savings to Current
-            · {recipient}
-          </p>
-        )}
-        {!valid && <small>Use demo account 9370 and ₹1 to ₹24,800.</small>}
-        <button
-          disabled={!valid}
-          className="btn"
-          onClick={() => set((step + 1) % 4)}
-        >
-          {["Review demo", "Continue", "Confirm demo", "Replay demo"][step]}
-          {step === 3 ? <RotateCcw /> : <ArrowRight />}
-        </button>
       </div>
     </section>
   );
@@ -285,57 +166,343 @@ function Walkthrough() {
 const safeguards = [
   [
     KeyRound,
-    "Verify Your Email",
-    "A one-time code helps confirm that your email address belongs to you.",
+    "Email Verification",
+    "One-time six-digit codes sent to your email help confirm ownership during sign-up and account opening.",
+    "otp",
   ],
   [
     LockKeyhole,
-    "Protect Your Password",
-    "Your password is stored in a protected form so it cannot be directly read.",
+    "Password Protection",
+    "Passwords are stored as one-way hashes rather than plain text so they cannot be read directly.",
+    "password",
   ],
   [
     ShieldCheck,
     "Secure Sign-In",
-    "Your login session expires automatically after a set period to help protect your account.",
+    "Cookie-based sessions expire automatically after a set period. Always sign out on shared devices.",
+    "session",
   ],
   [
     Repeat2,
-    "Prevent Double Payments",
-    "If you retry a transfer after a connection issue, Vaultora checks whether it has already been processed to help prevent duplicate payments.",
+    "Duplicate Payment Protection",
+    "Retrying a transfer after a network interruption reuses the same request reference to help prevent duplicate debits.",
+    "idempotency",
   ],
   [
     BookOpen,
-    "Reliable Money Transfers",
-    "Vaultora keeps both sides of a transfer connected so money is not deducted without the corresponding credit being recorded.",
+    "Transaction Reliability",
+    "Each transfer records matching debit and credit entries together so balances stay consistent if an update fails.",
+    "ledger",
+  ],
+  [
+    EyeOff,
+    "Privacy Controls",
+    "Hide balances, mask account numbers by default, or turn on session privacy mode right from Settings.",
+    "privacy",
   ],
 ];
+
+function SafeguardPreview({ kind }) {
+  if (kind === "otp")
+    return (
+      <div className="sec-demo otp-demo" aria-hidden="true">
+        {["4", "8", "2", "•", "•", "•"].map((d, i) => (
+          <span key={i}>{d}</span>
+        ))}
+        <small>Expires in 5 min</small>
+      </div>
+    );
+  if (kind === "password")
+    return (
+      <div className="sec-demo hash-demo" aria-hidden="true">
+        <code>••••••••••••</code>
+        <ArrowRight size={14} />
+        <code className="hashed">One-way hash</code>
+      </div>
+    );
+  if (kind === "session")
+    return (
+      <div className="sec-demo pill-demo" aria-hidden="true">
+        <span className="sec-chip active">Active cookie session</span>
+        <span className="sec-chip">Auto-expiry</span>
+      </div>
+    );
+  if (kind === "idempotency")
+    return (
+      <div className="sec-demo hash-demo" aria-hidden="true">
+        <code>Retry #1</code>
+        <Check size={14} />
+        <code className="hashed">Same request key</code>
+      </div>
+    );
+  if (kind === "ledger")
+    return (
+      <div className="sec-demo ledger-demo" aria-hidden="true">
+        <span className="debit">Debit −₹1,250</span>
+        <span className="credit">Credit +₹1,250</span>
+      </div>
+    );
+  return (
+    <div className="sec-demo pill-demo" aria-hidden="true">
+      <code className="hashed">•••• 7891</code>
+      <span className="sec-chip active">Balances hidden</span>
+    </div>
+  );
+}
+
 function Security() {
   const [index, set] = useState(0);
-  const [Icon, title, body] = safeguards[index];
   return (
-    <section id="privacy" className="wrap editorial split-story">
-      <div>
+    <section
+      id="privacy"
+      className="wrap editorial story-section security-section"
+      data-reveal=""
+    >
+      <div className="security-head">
         <span className="kicker">Security</span>
-        <h2>Behind each action.</h2>
-        <div className="safety-list">
-          {safeguards.map(([, t], i) => (
-            <button key={t} aria-pressed={i === index} onClick={() => set(i)}>
-              {t}
-              <ArrowUpRight />
-            </button>
-          ))}
-        </div>
+        <h2>Security at every step.</h2>
+        <p>
+          How Vaultora’s simulated banking architecture handles verification,
+          transfers and everyday privacy.
+        </p>
       </div>
-      <div aria-live="polite" className="safe-visual">
-        <div key={index}>
-          <Icon />
-          <h3>{title}</h3>
-          <p>{body}</p>
-        </div>
+      <div className="security-grid">
+        {safeguards.map(([Icon, title, body, kind], i) => (
+          <button
+            type="button"
+            key={title}
+            className={i === index ? "sec-card is-active" : "sec-card"}
+            aria-pressed={i === index}
+            onClick={() => set(i)}
+          >
+            <div className="sec-card-top">
+              <span className="sec-icon" aria-hidden="true">
+                <Icon size={18} />
+              </span>
+              <h3>{title}</h3>
+            </div>
+            <p>{body}</p>
+            <SafeguardPreview kind={kind} />
+          </button>
+        ))}
       </div>
     </section>
   );
 }
+
+const learningItems = [
+  {
+    id: "credit-debit",
+    label: "Credit & Debit",
+    icon: ArrowDownLeft,
+    heading: "Money coming in. Money going out.",
+    body: "Money received in your account is called a credit. Money leaving your account is called a debit.",
+    slug: "balances",
+  },
+  {
+    id: "accounts",
+    label: "Savings & Current",
+    icon: BriefcaseBusiness,
+    heading: "Which account fits your needs?",
+    body: "In everyday banking, Savings accounts help hold personal goals and reserves, while Current accounts separate frequent business or household payments. Vaultora lets you practise with one simulated account of each type.",
+    slug: "balances",
+  },
+  {
+    id: "compound",
+    label: "Compound Interest",
+    icon: TrendingUp,
+    heading: "How your savings can grow.",
+    body: "Interest earned in earlier months can earn additional interest in later months, helping steady monthly deposits grow faster over longer timelines.",
+    slug: "growth",
+  },
+  {
+    id: "emergency",
+    label: "Emergency Funds",
+    icon: Umbrella,
+    heading: "Be ready for unexpected expenses.",
+    body: "Setting aside a few months of essential expenses keeps sudden repairs or medical bills from interrupting your everyday budget.",
+    slug: "budget",
+  },
+  {
+    id: "safety",
+    label: "Safe Digital Banking",
+    icon: ShieldCheck,
+    heading: "Protect your money and information.",
+    body: "Simple everyday habits prevent most account issues when banking online.",
+    slug: "codes",
+  },
+];
+
+function LearningInteractive({ id }) {
+  const [cdStep, setCdStep] = useState(0);
+  const [years, setYears] = useState(10);
+  const [monthly, setMonthly] = useState(15000);
+  const [monthsCover, setMonthsCover] = useState(3);
+  if (id === "credit-debit") {
+    const balance = cdStep === 0 ? 10000 : cdStep === 1 ? 12000 : 11500;
+    return (
+      <div className="learn-widget">
+        <div className="learn-balance-line">
+          <span>Account balance</span>
+          <strong className="tabular-nums">{money(balance)}</strong>
+        </div>
+        <div className="learn-step-pills" role="group" aria-label="Try credit and debit">
+          <button type="button" aria-pressed={cdStep === 0} onClick={() => setCdStep(0)}>
+            Start: ₹10,000
+          </button>
+          <button type="button" aria-pressed={cdStep === 1} onClick={() => setCdStep(1)}>
+            + Receive ₹2,000
+          </button>
+          <button type="button" aria-pressed={cdStep === 2} onClick={() => setCdStep(2)}>
+            − Send ₹500
+          </button>
+        </div>
+        <small>
+          {cdStep === 0
+            ? "Starting balance before any new movement."
+            : cdStep === 1
+              ? "Credit (+₹2,000): money came in, so your balance rose to ₹12,000."
+              : "Debit (−₹500): money went out, leaving ₹11,500."}
+        </small>
+      </div>
+    );
+  }
+  if (id === "accounts") {
+    return (
+      <div className="learn-widget two-col">
+        <div className="learn-pair">
+          <PiggyBank size={16} aria-hidden="true" />
+          <strong>Savings</strong>
+          <small>Salary, education fund or rainy-day reserve.</small>
+        </div>
+        <div className="learn-pair">
+          <BriefcaseBusiness size={16} aria-hidden="true" />
+          <strong>Current</strong>
+          <small>Shop bills, vendor payouts or daily expenses.</small>
+        </div>
+      </div>
+    );
+  }
+  if (id === "compound") {
+    const { invested, total, difference } = project(2000, 10, years * 12, true);
+    return (
+      <div className="learn-widget">
+        <div className="learn-balance-line">
+          <span>₹2,000/month at 10% (illustrative)</span>
+          <div className="learn-step-pills">
+            {[5, 10, 15].map((y) => (
+              <button type="button" key={y} aria-pressed={years === y} onClick={() => setYears(y)}>
+                {y}Y
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="learn-mini-stats">
+          <span>Put in <b>{money(invested)}</b></span>
+          <span>Est. growth <b>{money(difference)}</b></span>
+          <span>Total <b>{money(total)}</b></span>
+        </div>
+        <small>Illustrative projection only — returns are not guaranteed.</small>
+      </div>
+    );
+  }
+  if (id === "emergency") {
+    return (
+      <div className="learn-widget">
+        <div className="learn-balance-line">
+          <span>Monthly essentials: {money(monthly)}</span>
+          <strong className="tabular-nums">Target {money(monthly * monthsCover)}</strong>
+        </div>
+        <input
+          type="range"
+          min={5000}
+          max={60000}
+          step={1000}
+          value={monthly}
+          aria-label="Monthly essential expenses"
+          onChange={(e) => setMonthly(e.target.valueAsNumber)}
+        />
+        <div className="learn-step-pills">
+          {[3, 6].map((m) => (
+            <button type="button" key={m} aria-pressed={monthsCover === m} onClick={() => setMonthsCover(m)}>
+              {m} months
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <ul className="learn-checklist">
+      {[
+        "Never share passwords or one-time verification codes (OTPs).",
+        "Always check recipient name and account details before confirming.",
+        "Review your transaction history regularly.",
+        "Use trusted devices and sign out on shared computers.",
+        "Report any unfamiliar account activity promptly.",
+      ].map((tip) => (
+        <li key={tip}>
+          <Check size={14} aria-hidden="true" />
+          <span>{tip}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LearningSection() {
+  const [active, setActive] = useState(0);
+  const topic = learningItems[active];
+  const Icon = topic.icon;
+  return (
+    <section
+      id="learn"
+      className="wrap editorial story-section learn-section"
+      data-reveal=""
+    >
+      <div className="learn-head">
+        <div>
+          <span className="kicker">Financial learning</span>
+          <h2>Money made simple.</h2>
+          <p>Understand everyday banking through simple, real-life examples.</p>
+        </div>
+        <Link className="text-link learn-all-link" to="/learn">
+          All lessons <ArrowRight size={16} />
+        </Link>
+      </div>
+      <div className="learn-tabs" role="tablist" aria-label="Choose learning topic">
+        {learningItems.map((item, i) => (
+          <button
+            type="button"
+            key={item.id}
+            role="tab"
+            aria-selected={active === i}
+            className={active === i ? "learn-tab is-active" : "learn-tab"}
+            onClick={() => setActive(i)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <article className="learn-panel" key={topic.id}>
+        <div className="learn-panel-copy">
+          <div className="learn-panel-title">
+            <span className="sec-icon" aria-hidden="true">
+              <Icon size={18} />
+            </span>
+            <h3>{topic.heading}</h3>
+          </div>
+          <p>{topic.body}</p>
+          <Link className="text-link learn-read-link" to={"/learn/" + topic.slug}>
+            Read full lesson <ArrowRight size={15} />
+          </Link>
+        </div>
+        <LearningInteractive id={topic.id} />
+      </article>
+    </section>
+  );
+}
+
 const questions = [
   [
     "Is Vaultora a real bank?",
@@ -350,94 +517,49 @@ const questions = [
     "Email codes verify access, passwords are stored as hashes and a session cookie keeps you signed in. Keep your codes private and sign out on shared devices.",
   ],
   [
-    "What is Vaultora?",
-    "An educational banking simulation for exploring accounts, transfers and financial planning.",
-  ],
-  [
-    "Does Vaultora use real money?",
-    "No. Every account and transfer is simulated. You cannot deposit or withdraw real funds.",
-  ],
-  [
     "How do I open an account?",
     "Register, choose Savings or Current, give the account a nickname and confirm your email code. Your starting balance is ₹0.",
-  ],
-  [
-    "How do simulated transfers work?",
-    "Select an active sender account, enter a Vaultora account number and a whole INR amount, then review and confirm. The server checks available funds before recording a transfer.",
-  ],
-  [
-    "What is email verification?",
-    "A one-time code confirms access to your email. It expires in five minutes. Only use the newest code and never share it.",
   ],
   [
     "How are calculator projections calculated?",
     "SIP assumes deposits at the beginning of each month with monthly compounding. EMI estimates fixed monthly payments on a declining loan balance. Neither model includes fees.",
   ],
 ];
+
 export default function Story() {
   useAnchor();
+  const revealRef = useReveal();
   return (
-    <>
-      <Demo />
-      <div id="types">
-        <Types />
-      </div>
-      <Walkthrough />
-      <section id="planning" className="planning">
-        <div className="wrap split-story">
-          <div>
+    <div ref={revealRef} className="story-sections">
+      <AccountExplorer />
+      <section id="planning" className="planning story-section" data-reveal="">
+        <div className="wrap planning-layout">
+          <div className="planning-intro">
             <span className="kicker">Calculators</span>
             <h2>Plan before you commit.</h2>
             <p>
-              Adjust your monthly investment or explore a loan repayment plan.
-              These are illustrative projections. Investment returns are not
-              guaranteed.
+              Compare monthly SIP growth or loan EMI repayments using compact
+              controls. Illustrative only — returns are not guaranteed.
             </p>
             <Link className="text-link" to="/tools">
-              Explore all calculators <ArrowRight />
+              Explore all calculators <ArrowRight size={16} />
             </Link>
           </div>
           <Planners />
         </div>
       </section>
       <Security />
-      <section className="wrap editorial split-story">
-        <div>
-          <span className="kicker">Financial learning</span>
-          <h2>Understand your money better.</h2>
-          <p>
-            Explore everyday banking, saving and budgeting, loans and interest,
-            investment fundamentals and financial safety.
-          </p>
-          <Link className="text-link" to="/learn">
-            Visit the learning centre <ArrowRight />
-          </Link>
-        </div>
-        <div>
-          <h3>How it works</h3>
-          <ol className="steps-demo">
-            {[
-              "Create your profile",
-              "Verify your email",
-              "Open a simulated account",
-              "Explore banking",
-              "Understand your financial activity",
-            ].map((step, i) => (
-              <li key={step}>
-                <span>{i + 1}</span>
-                {step}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-      <Developer />
-      <section id="faq" className="wrap editorial split-story faq">
+      <LearningSection />
+      <section
+        id="faq"
+        className="wrap editorial split-story faq story-section"
+        data-reveal=""
+      >
         <div>
           <span className="kicker">FAQ</span>
           <h2>Before you begin</h2>
         </div>
-        <div>
+        <div className="faq-list">
           {questions.map(([q, a]) => (
             <details key={q}>
               <summary className="row">
@@ -449,15 +571,17 @@ export default function Story() {
           ))}
         </div>
       </section>
-      <section className="closing">
+      <section className="closing story-section" data-reveal="">
         <h2>Discover a smarter way to understand money.</h2>
-        <Link className="btn" to="/register">
-          Create account <ArrowRight />
-        </Link>{" "}
-        <Link className="text-link ml-4" to="/demo">
-          Explore demo
-        </Link>
+        <div className="closing-actions">
+          <Link className="btn hero-cta-primary" to="/register">
+            Open account <ArrowRight />
+          </Link>
+          <Link className="btn secondary hero-cta-secondary" to="/demo">
+            Try the demo <ArrowUpRight />
+          </Link>
+        </div>
       </section>
-    </>
+    </div>
   );
 }

@@ -31,6 +31,7 @@ const bankPage = (name) =>
   lazy(async () => ({ default: (await import("./Bank"))[name] }));
 const Bank = bankPage("Bank"),
   Accounts = bankPage("Accounts"),
+  Favourites = bankPage("Favourites"),
   Activity = bankPage("Activity"),
   Profile = bankPage("Profile"),
   Preferences = bankPage("Preferences");
@@ -51,6 +52,7 @@ const titles = {
   "/calculators": "Calculators",
   "/onboarding": "Complete profile",
   "/accounts": "Accounts",
+  "/favourites": "Favourites",
   "/transactions": "Activity",
   "/settings": "Settings",
   "/profile": "Profile",
@@ -279,6 +281,7 @@ function App() {
                   )
                 }
               />
+              <Route path="favourites" element={<Favourites />} />
               <Route path="transactions" element={<Activity />} />
               <Route path="profile" element={<Profile />} />
               <Route path="settings" element={<Preferences />} />

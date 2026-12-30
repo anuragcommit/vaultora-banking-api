@@ -50,9 +50,9 @@ export default function Flow({ account, receipts, privacy }) {
         />
         <Options
           label="Time period"
-          items={["1D", "1W", "1M", "1Y", "All Time", "Custom"]}
-          value={period}
-          set={range}
+          items={["1D", "1W", "1M", "1Y", "All shown", "Custom"]}
+          value={period === "All Time" ? "All shown" : period}
+          set={(v) => range(v === "All shown" ? "All Time" : v)}
         />
       </div>
       {period === "Custom" && (
@@ -97,7 +97,7 @@ export default function Flow({ account, receipts, privacy }) {
             <p>Cash flow hidden</p>
           ) : !data.Credit && !data.Debit ? (
             <p className="flow-none">
-              No matching completed transfers recorded this session.
+              No matching completed transfers in the displayed entries.
             </p>
           ) : (
             <>

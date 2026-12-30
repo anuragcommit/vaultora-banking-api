@@ -1,3 +1,4 @@
+import { notifyUser } from "../services/notification.service.js";
 import { asyncHandler } from "../utils/asynchandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
@@ -7,6 +8,17 @@ import { User } from "../models/users.model.js";
 import { validateString } from "../utils/validateString.js";
 import { validateDateOfBirth } from "../utils/validateDateOfBirth.js";
 import { calculateOnboardingStep } from "../utils/calculateOnboardingStep.js"
+
+const getProfileResponse = (profile) => {
+    const { requestedVaultoraId, ...data } = profile;
+
+    if (requestedVaultoraId && data.profileStatus !== "COMPLETED") {
+        data.vaultoraId = requestedVaultoraId;
+    }
+
+    return data;
+};
+
 
 const getMyProfile = asyncHandler(async (req, res) => {
     const userId = req.user?.userId;
@@ -35,7 +47,7 @@ const getMyProfile = asyncHandler(async (req, res) => {
     return res.status(200)
         .json(new ApiResponse(
             200,
-            profile,
+            getProfileResponse(profile),
             "User profile fetched successfully"
         ))
 });
@@ -48,12 +60,6 @@ const saveOnboardingDraft = asyncHandler(async (req, res) => {
     }
 
     const { dateOfBirth, gender, mobileNumber, nationality, occupation, employmentType, incomeRange, vaultoraId } = req.body || {};
-
-    const customerProfile = await CustomerProfile.findOne({ user: userId })
-
-    if (customerProfile?.profileStatus === "COMPLETED") {
-        throw new ApiError(409, "Customer profile is already completed")
-    }
 
     const draftData = {};
 
@@ -87,16 +93,12 @@ const saveOnboardingDraft = asyncHandler(async (req, res) => {
         }
 
         if (vaultoraId.trim()) {
-            draftData.vaultoraId = vaultoraId.trim().toLowerCase();
+            draftData.requestedVaultoraId = vaultoraId.trim().toLowerCase();
         }
     }
 
     if (dateOfBirth !== undefined) {
         draftData.dateOfBirth = validateDateOfBirth(dateOfBirth)
-    }
-
-    if (Object.keys(draftData).length === 0) {
-        throw new ApiError(400, "No valid profile fields provided");
     }
 
     if (Object.keys(draftData).length === 0) {
@@ -136,10 +138,13 @@ const saveOnboardingDraft = asyncHandler(async (req, res) => {
                 },
                 {
                     $set: {
+                        ...(customerProfile?.vaultoraId && { requestedVaultoraId: customerProfile.vaultoraId }),
                         ...draftData,
                         profileStatus: "IN_PROGRESS",
                         onboardingStep
                     },
+
+                    $unset: { vaultoraId: 1 },
 
                     ...(!customerProfile && {
                         $setOnInsert: {
@@ -167,12 +172,6 @@ const saveOnboardingDraft = asyncHandler(async (req, res) => {
 
             if (error.code === 11000) {
 
-                if (error.keyPattern?.vaultoraId) {
-                    throw new ApiError(
-                        409,
-                        "Vaultora ID is already taken"
-                    );
-                }
 
                 if (
                     error.keyPattern?.customerId ||
@@ -197,7 +196,7 @@ const saveOnboardingDraft = asyncHandler(async (req, res) => {
         .status(200)
         .json(new ApiResponse(
             200,
-            savedProfile,
+            getProfileResponse(savedProfile.toObject()),
             "Onboarding draft saved successfully"
         ));
 
@@ -224,7 +223,7 @@ const checkVaultoraIdAvailability = asyncHandler(async (req, res) => {
 
     const existingProfile = await CustomerProfile.exists({
         vaultoraId: sanitizedId,
-        user: { $ne: userId }
+        profileStatus: "COMPLETED"
     });
 
     const available = !existingProfile;
@@ -262,6 +261,8 @@ const completeOnboarding = asyncHandler(async (req, res) => {
     if (profile.profileStatus === "COMPLETED") {
         throw new ApiError(409, "Onboarding already completed");
     }
+
+    profile.vaultoraId = profile.requestedVaultoraId || profile.vaultoraId;
 
     const requiredFields = [
         "dateOfBirth",
@@ -316,10 +317,12 @@ const completeOnboarding = asyncHandler(async (req, res) => {
         },
         {
             $set: {
+                vaultoraId: profile.vaultoraId,
                 profileStatus: "COMPLETED",
                 onboardingStep: 2,
                 completedAt: new Date()
             },
+            $unset: { requestedVaultoraId: 1 },
             $inc: {
                 __v: 1
             }
@@ -336,6 +339,8 @@ const completeOnboarding = asyncHandler(async (req, res) => {
             "Profile was modified. Please refresh and try again"
         );
     }
+
+    notifyUser(userId, "ONBOARDING_COMPLETED");
 
     return res
         .status(200)

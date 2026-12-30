@@ -6,6 +6,7 @@ const empty = {
   accounts: [],
   accountState: "idle",
   accountRequest: null,
+  payee: null,
   receipts: [],
   selected: "",
   eligibility: null,

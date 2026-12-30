@@ -187,11 +187,11 @@ function Hero() {
               financial decisions in an interactive environment.
             </p>
             <div className="intro-actions">
-              <Link to="/demo" className="btn">
-                Try the demo <ArrowRight />
+              <Link to="/register" className="btn hero-cta-primary">
+                Open account <ArrowRight />
               </Link>
-              <Link to="/register">
-                Create account <ArrowUpRight />
+              <Link to="/demo" className="btn secondary hero-cta-secondary">
+                Try the demo <ArrowUpRight />
               </Link>
             </div>
             <small className="block mt-4">

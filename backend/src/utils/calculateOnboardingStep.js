@@ -11,7 +11,7 @@ export const calculateOnboardingStep = (profile) => {
         "occupation",
         "employmentType",
         "incomeRange",
-        "vaultoraId"
+        profile.requestedVaultoraId ? "requestedVaultoraId" : "vaultoraId"
     ];
 
     const isPersonalComplete = personalFields.every(

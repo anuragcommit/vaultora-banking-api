@@ -1,3 +1,4 @@
+import { TransactionRemark } from "../models/transactionRemark.model.js";
 import { createHash } from "node:crypto";
 import { validateString } from "../utils/validateString.js";
 import { Favourite } from "../models/favourite.model.js";
@@ -70,6 +71,7 @@ const getTransactionResponse = (
         transactionId: transaction._id,
         fromAccountNumber: senderAccountNumber,
         toAccountNumber: receiverAccountNumber,
+        toVaultoraId: transaction.toVaultoraId ?? null,
         amount: transaction.amount,
         currency,
         status: transaction.status,
@@ -263,17 +265,19 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
     const fromAccount = senderAccount._id.toString();
     let toAccount;
+    let ownReceiver = false;
 
     if (!vaultoraId) {
         const receiverAccount = await Account.findOne({
             accountNumber: receiverAccountNumber,
             accountType: { $in: ["SAVINGS", "CURRENT"] }
-        }).select("_id");
+        }).select("_id user");
 
         if (!receiverAccount) {
             throw new ApiError(404, "Receiver account not found");
         }
 
+        ownReceiver = receiverAccount.user.equals(userId);
         toAccount = receiverAccount._id.toString();
     }
 
@@ -311,7 +315,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
         const transactionDetails = getTransactionResponse(
             transaction,
             senderAccountNumber,
-            receiverAccountNumber,
+            ownReceiver || !receiverAccountNumber ? receiverAccountNumber : maskAccountNumber(receiverAccountNumber),
             senderAccount.currency
         );
 
@@ -591,7 +595,7 @@ export const createTransaction = asyncHandler(async (req, res) => {
     const transactionDetails = getTransactionResponse(
         transaction,
         senderAccountNumber,
-        receiverAccountNumber,
+        ownReceiver || !receiverAccountNumber ? receiverAccountNumber : maskAccountNumber(receiverAccountNumber),
         senderAccount.currency
     );
 
@@ -610,6 +614,12 @@ export const createTransaction = asyncHandler(async (req, res) => {
 
 });
 
+
+
+const getFundingResponse = (transaction) => {
+    const { _id, fromAccount, toAccount, amount, status, createdAt, updatedAt } = transaction;
+    return { _id, fromAccount, toAccount, amount, status, createdAt, updatedAt };
+};
 
 
 export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
@@ -641,7 +651,11 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
     const key = idempotencyKey.trim();
 
     //Find system user's funding account
-    const systemAccounts = await Account.find({ user: req.user._id }).select("_id").limit(2);
+    const systemAccounts = await Account.find({
+        user: req.user._id,
+        accountType: "SYSTEM",
+        status: "ACTIVE"
+    }).select("_id").limit(2);
 
     if (systemAccounts.length === 0) {
         throw new ApiError(404, "System account not found");
@@ -673,7 +687,7 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
         return res.status(200).json(
             new ApiResponse(
                 200,
-                transaction,
+                getFundingResponse(transaction),
                 "Transaction already processed"
             )
         );
@@ -691,43 +705,39 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
         //Start transaction with automatic rollback
         await session.withTransaction(async () => {
 
-            // Verify sender account
-            const sender = await Account.findOne({
-                _id: fromAccount,
-                user: req.user._id
-            }).session(session);
+            isReplay = false;
 
+            const previous = await Transaction.findOne({ idempotencyKey: key }).session(session);
+
+            if (previous) {
+                transaction = validateExistingTransaction(previous, fromAccount, toAccount, amount);
+                isReplay = true;
+                return;
+            }
+
+            const sender = await Account.findOneAndUpdate(
+                { _id: fromAccount, user: req.user._id, accountType: "SYSTEM", status: "ACTIVE" },
+                { $inc: { ledgerVersion: 1 } },
+                { session, returnDocument: "after" }
+            );
 
             if (!sender) {
-                throw new ApiError(
-                    404,
-                    "System account not found"
-                );
+                throw new ApiError(404, "Active system account not found");
             }
 
-
-            //Verify receiver account
-            const receiver = await Account.findById(
-                toAccount
-            ).session(session);
-
+            const receiver = await Account.findOneAndUpdate(
+                {
+                    _id: toAccount,
+                    accountType: { $in: ["SAVINGS", "CURRENT"] },
+                    status: "ACTIVE"
+                },
+                { $inc: { ledgerVersion: 1 } },
+                { session, returnDocument: "after" }
+            );
 
             if (!receiver) {
-                throw new ApiError(
-                    404,
-                    "Receiver account not found"
-                );
+                throw new ApiError(404, "Active customer account not found");
             }
-
-
-            // Check account status
-            if (
-                sender.status !== "ACTIVE" ||
-                receiver.status !== "ACTIVE"
-            ) {
-                throw new ApiError(403, "Both accounts must be active");
-            }
-
 
             //  Check currency
             if (sender.currency !== receiver.currency) {
@@ -835,7 +845,7 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
     return res.status(statusCode).json(
         new ApiResponse(
             statusCode,
-            transaction,
+            getFundingResponse(transaction),
             isReplay
                 ? "Transaction already processed"
                 : "Initial funds transaction completed successfully"
@@ -844,6 +854,15 @@ export const createInitialFundsTransaction = asyncHandler(async (req, res) => {
 
 }
 );
+
+
+const displayAccountNumber = (account, userId) => {
+    if (!account?.accountNumber) {
+        return null;
+    }
+
+    return account.user?.equals(userId) ? account.accountNumber : maskAccountNumber(account.accountNumber);
+};
 
 
 export const getTransactionHistory = asyncHandler(async (req, res) => {
@@ -954,17 +973,17 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
             })
             .populate({
                 path: "transaction",
-                select: "fromAccount toAccount status",
+                select: "fromAccount toAccount status toVaultoraId",
 
                 populate: [
                     {
                         path: "fromAccount",
-                        select: "accountNumber"
+                        select: "accountNumber user"
                     },
 
                     {
                         path: "toAccount",
-                        select: "accountNumber"
+                        select: "accountNumber user"
                     }
                 ]
             })
@@ -976,6 +995,13 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
 
         Ledger.countDocuments(filter)
     ]);
+
+    const remarks = await TransactionRemark.find({
+        user: userId,
+        ledgerEntry: { $in: ledgerEntries.map(entry => entry._id) }
+    }).select("ledgerEntry remarks").lean();
+
+    const remarksByEntry = new Map(remarks.map(item => [String(item.ledgerEntry), item.remarks]));
 
     const transactions = ledgerEntries.map((entry) => {
 
@@ -996,8 +1022,9 @@ export const getTransactionHistory = asyncHandler(async (req, res) => {
             accountType: entry.account?.accountType ?? null,
             nickname: entry.account?.nickname ?? null,
 
-            counterpartyAccountNumber:
-                counterpartyAccount?.accountNumber ?? null,
+            counterpartyAccountNumber: displayAccountNumber(counterpartyAccount, userId),
+            toVaultoraId: transaction?.toVaultoraId ?? null,
+            remarks: remarksByEntry.get(String(entry._id)) ?? null,
 
             amount: entry.amount,
             currency: entry.account?.currency ?? null,
@@ -1060,17 +1087,17 @@ export const getTransactionDetails = asyncHandler(async (req, res) => {
         })
         .populate({
             path: "transaction",
-            select: "fromAccount toAccount status",
+            select: "fromAccount toAccount status toVaultoraId",
 
             populate: [
                 {
                     path: "fromAccount",
-                    select: "accountNumber"
+                    select: "accountNumber user"
                 },
 
                 {
                     path: "toAccount",
-                    select: "accountNumber"
+                    select: "accountNumber user"
                 }
             ]
         })
@@ -1090,7 +1117,14 @@ export const getTransactionDetails = asyncHandler(async (req, res) => {
         throw new ApiError(500, "Transaction details are unavailable")
     }
 
+    const remark = await TransactionRemark.findOne({
+        user: userId,
+        ledgerEntry: ledgerEntry._id
+    }).select("remarks").lean();
+
     const transactionDetails = {
+        remarks: remark?.remarks ?? null,
+        toVaultoraId: ledgerEntry.transaction.toVaultoraId ?? null,
 
         ledgerEntryId: ledgerEntry._id,
         transactionId: ledgerEntry.transaction._id,
@@ -1100,8 +1134,8 @@ export const getTransactionDetails = asyncHandler(async (req, res) => {
         status: ledgerEntry.transaction.status,
         accountType: ledgerEntry.account.accountType,
         nickname: ledgerEntry.account.nickname,
-        senderAccountNumber: ledgerEntry.transaction.fromAccount.accountNumber,
-        receiverAccountNumber: ledgerEntry.transaction.toAccount.accountNumber,
+        senderAccountNumber: displayAccountNumber(ledgerEntry.transaction.fromAccount, userId),
+        receiverAccountNumber: displayAccountNumber(ledgerEntry.transaction.toAccount, userId),
         createdAt: ledgerEntry.createdAt
     }
 
@@ -1113,4 +1147,54 @@ export const getTransactionDetails = asyncHandler(async (req, res) => {
         "User transaction details fetched successfully"
     ));
 
+});
+
+export const updateTransactionRemarks = asyncHandler(async (req, res) => {
+    const { ledgerEntryId } = req.params;
+    const user = req.user.userId;
+
+    if (!mongoose.isObjectIdOrHexString(ledgerEntryId)) {
+        throw new ApiError(400, "Invalid ledger entry ID");
+    }
+
+    if (typeof req.body?.remarks !== "string") {
+        throw new ApiError(400, "Invalid remarks");
+    }
+
+    const remarks = req.body.remarks.trim();
+
+    if (remarks.length > 200) {
+        throw new ApiError(400, "Remarks cannot exceed 200 characters");
+    }
+
+    const accountIds = await Account.find({ user }).distinct("_id");
+    const entry = await Ledger.exists({ _id: ledgerEntryId, account: { $in: accountIds } });
+
+    if (!entry) {
+        throw new ApiError(404, "Ledger entry not found");
+    }
+
+    const filter = { user, ledgerEntry: entry._id };
+
+    if (remarks) {
+        const update = { $set: { remarks } };
+
+        try {
+            await TransactionRemark.updateOne(filter, update, { upsert: true, runValidators: true });
+        } catch (error) {
+            if (error.code !== 11000) {
+                throw error;
+            }
+
+            await TransactionRemark.updateOne(filter, update, { runValidators: true, upsert: true });
+        }
+    } else {
+        await TransactionRemark.deleteOne(filter);
+    }
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        { ledgerEntryId, remarks: remarks || null },
+        "Transaction remarks updated successfully"
+    ));
 });

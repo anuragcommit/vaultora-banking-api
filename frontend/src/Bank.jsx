@@ -10,9 +10,9 @@ import {
 import { Identifier, SignOut, initials } from "./Identity";
 export { Profile } from "./Identity";
 
-import { Activity } from "./Payments";
-export { Activity };
-import Flow from "./CashFlow.jsx";
+import { Manage, Overview } from "./Banking";
+export { Activity, Favourites } from "./Banking";
+import { Star } from "lucide-react";
 import "./customer.css";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -25,7 +25,6 @@ import {
 } from "react-router-dom";
 import {
   Send,
-  Clock,
   Calculator,
   Eye,
   EyeOff,
@@ -34,15 +33,17 @@ import {
   Wallet,
   User,
   Settings,
+  ShieldCheck,
 } from "lucide-react";
 
 import { Brand, Footer } from "./ui";
-import { Create, AccountCard } from "./Opening";
+import { Create, AccountCard, useAccountEligibility } from "./Opening";
 import { useSession, useDisplay } from "./store";
 const pages = [
   ["accounts", "Accounts", Wallet],
   ["transactions", "Activity", ArrowLeftRight],
   ["calculators", "Calculators", Calculator],
+  ["favourites", "Favourites", Star],
   ["profile", "Profile", User],
   ["settings", "Settings", Settings],
 ];
@@ -67,7 +68,9 @@ export function Bank() {
             </NavLink>
           ))}
         </nav>
-        <SignOut />
+        <div className="sidebar-exit">
+          <SignOut />
+        </div>
       </aside>
       <div className="bank-content min-w-0">
         <header>
@@ -130,6 +133,7 @@ function Dashboard({ accounts, user }) {
 
   const { preferred, hideBalances: defaultHidden, display } = useDisplay();
   const [hideBalances, hide] = useState(defaultHidden);
+  const limits = useAccountEligibility();
   const account =
     accounts.find((a) => a.accountId === selected) ??
     accounts.find((a) =>
@@ -142,7 +146,6 @@ function Dashboard({ accounts, user }) {
       <div className="row greeting dashboard-title">
         <div>
           <p className="eyebrow">
-            Accounts ·{" "}
             {new Date().toLocaleDateString("en-IN", {
               weekday: "long",
               day: "numeric",
@@ -155,163 +158,163 @@ function Dashboard({ accounts, user }) {
               : "Welcome back, " + user.name.split(" ")[0]}
           </h1>
         </div>
-        <Create />
+        {accounts.length > 0 && <Create count={accounts.length} />}
       </div>
       {profile.profileStatus !== "COMPLETED" && (
-        <section className="panel row mb-4 flex-wrap gap-3">
+        <section className="panel row mb-3 flex-wrap gap-3 profile-banner">
           <div>
             <h3>Finish setting up your profile</h3>
             <p>Complete your details to open accounts and send money.</p>
           </div>
-          <Link className="btn" to="/onboarding">
+          <Link className="btn compact-btn" to="/onboarding">
             Complete Profile
           </Link>
         </section>
       )}
-      <div className="dashboard-grid workspace">
-        <div className="space-y-4 min-w-0">
+      {!account ? (
+        <section className="panel first-account-panel">
+          <div className="stack">
+            <div>
+              <h2>
+                {accountState === "ready"
+                  ? "Open your first Vaultora account"
+                  : "Loading your accounts…"}
+              </h2>
+              <p className="muted-note">
+                {user.systemUser
+                  ? "System account overview."
+                  : profile.profileStatus !== "COMPLETED"
+                    ? "Complete your customer profile first to check account eligibility."
+                    : limits && !limits.canCreateAccount
+                      ? "New account opening is currently unavailable for your profile."
+                      : "Start with a simulated Savings or Current account in INR with a ₹0 starting balance."}
+              </p>
+            </div>
+            {accountState === "ready" && !user.systemUser && (
+              <>
+                <div className="first-account-options">
+                  {(!limits || limits.savingsAvailable) && (
+                    <div className="first-account-tile">
+                      <strong>Savings Account</strong>
+                      <small>Personal savings, salary, education or emergency goals.</small>
+                    </div>
+                  )}
+                  {(!limits || limits.currentAvailable) && (
+                    <div className="first-account-tile">
+                      <strong>Current Account</strong>
+                      <small>Separate business or recurring everyday expenses.</small>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <Create count={0} />
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+      ) : (
+      <div className="dashboard-grid workspace dash-areas">
+        <div className="dash-balance-area min-w-0">
           <section className="balance" aria-label="Account overview">
             <div className="row">
-              <span className="flex items-center gap-2">
-                <Wallet />{" "}
-                {!privacy && account
+              <span className="flex items-center gap-2 font-semibold">
+                <Wallet size={18} />{" "}
+                {!privacy
                   ? (display === "Type"
                       ? account.accountType
                       : account.nickname) || "Account"
                   : "INR account"}
               </span>
-              {account && (
+              <div className="flex items-center gap-2">
+                {account.isPrimary && (
+                  <span className="badge primary-badge">Primary</span>
+                )}
                 <small className="badge" data-status={account.status}>
-                  {account.status}
+                  {account.status
+                    ? account.status[0] + account.status.slice(1).toLowerCase()
+                    : ""}
                 </small>
-              )}
+              </div>
             </div>
             <div className="row balance-heading">
               <span>
-                {account
-                  ? (account.accountType || "Account") +
-                    " · " +
-                    account.currency +
-                    (account.isPrimary ? " · Primary" : "")
-                  : "Your accounts"}
+                {(account.accountType || "Account") + " · " + account.currency}
               </span>
-              <div className="flex gap-1">
-                {account && !privacy && (
+              <div className="flex gap-1.5">
+                {!privacy && (
                   <button
+                    className="refresh"
                     aria-label={hideBalances ? "Show balance" : "Hide balance"}
+                    title={hideBalances ? "Show balance" : "Hide balance"}
                     onClick={() => hide(!hideBalances)}
                   >
-                    {hideBalances ? <Eye /> : <EyeOff />}
+                    {hideBalances ? <Eye size={16} /> : <EyeOff size={16} />}
                   </button>
                 )}
                 <Refresh />
               </div>
             </div>
-            {account && (
-              <>
-                <h3>
-                  {privacy || hideBalances ? "••••••" : formatBalance(account)}
-                </h3>
-                {accounts.length > 1 && (
-                  <small>
-                    All accounts ·{" "}
-                    {privacy || hideBalances ? "••••••" : totals(accounts)}
-                  </small>
-                )}
-              </>
-            )}
-            <AccountStatus />
-            {account ? (
-              <>
-                {accounts.length > 1 && (
-                  <select
-                    aria-label="Select account"
-                    value={account.accountId}
-                    onChange={(e) => select(e.target.value)}
-                  >
-                    {accounts.map((a, i) => (
-                      <option key={a.accountId} value={a.accountId}>
-                        {privacy
-                          ? "Account " + (i + 1)
-                          : ((display === "Type"
-                              ? a.accountType
-                              : a.nickname) || "Account " + (i + 1)) +
-                            (typeof a.accountNumber === "string" &&
-                            a.accountNumber
-                              ? " · •••• " + a.accountNumber.slice(-4)
-                              : " · Number unavailable")}
-                      </option>
-                    ))}
-                  </select>
-                )}
-                <Identifier
-                  key={account.accountId}
-                  id={account.accountNumber}
-                />
-              </>
-            ) : (
-              accountState === "ready" && (
-                <small>
-                  No open accounts.{" "}
-                  {user.systemUser || profile.profileStatus !== "COMPLETED"
-                    ? ""
-                    : "Choose New account to get started."}
+            <div className="balance-figure">
+              <h3>
+                {privacy || hideBalances ? "••••••" : formatBalance(account)}
+              </h3>
+              {accounts.length > 1 && (
+                <small className="all-accounts-total">
+                  All accounts ·{" "}
+                  {privacy || hideBalances ? "••••••" : totals(accounts)}
                 </small>
-              )
-            )}
+              )}
+            </div>
+            <AccountStatus />
+            <div className="balance-footer">
+              {accounts.length > 1 && (
+                <select
+                  aria-label="Select account"
+                  value={account.accountId}
+                  onChange={(e) => select(e.target.value)}
+                >
+                  {accounts.map((a, i) => (
+                    <option key={a.accountId} value={a.accountId}>
+                      {privacy
+                        ? "Account " + (i + 1)
+                        : ((display === "Type"
+                            ? a.accountType
+                            : a.nickname) || "Account " + (i + 1)) +
+                          (typeof a.accountNumber === "string" &&
+                          a.accountNumber
+                            ? " · •••• " + a.accountNumber.slice(-4)
+                            : " · Number unavailable")}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <Identifier
+                key={account.accountId}
+                id={account.accountNumber}
+              />
+            </div>
           </section>
-          <div className="actions">
+          <div className="actions quick-actions">
             {[
               ["accounts?view=details", "Details", Wallet],
               ["transfer", "Transfer", Send],
               pages[1],
             ].map(([path, label, Icon]) => (
               <Link key={path} className="shortcut" to={"/" + path}>
-                <Icon />
+                <Icon size={17} />
                 {label}
               </Link>
             ))}
           </div>
         </div>
-        <div className="space-y-4 min-w-0">
-          <section className="panel session-flow">
-            <h3>Cash flow</h3>
-            <p className="text-sm">
-              Completed transfers · This session only · IST
-            </p>
-            {account ? (
-              <Flow
-                key={account.accountId}
-                account={account}
-                receipts={receipts}
-                privacy={privacy}
-              />
-            ) : (
-              <p className="mt-4">
-                Open an account to track incoming and outgoing transfers.
-              </p>
-            )}
-          </section>
-          {receipts.length ? (
-            <Activity recent />
-          ) : (
-            <section className="panel recent">
-              <div className="row">
-                <h3>Recent activity</h3>
-                <Link className="accent text-sm" to="/transactions">
-                  View activity
-                </Link>
-              </div>
-              <div className="empty-transfer">
-                <i>
-                  <Clock />
-                </i>
-                <p>Your transfers will appear here during this session.</p>
-              </div>
-            </section>
-          )}
-        </div>
+        <Overview
+          key={account.accountId}
+          account={account}
+          privacy={privacy || hideBalances}
+        />
       </div>
+      )}
     </>
   );
 }
@@ -327,13 +330,13 @@ export function Accounts() {
     <>
       <div className="row greeting">
         <div>
-          <Link className="accent flex items-center" to="/accounts">
-            <ChevronLeft />
+          <Link className="btn-link flex items-center" to="/accounts">
+            <ChevronLeft size={16} />
             Overview
           </Link>
           <h2>Accounts</h2>
         </div>
-        <Create />
+        <Create count={accounts.length} />
       </div>
       <section className="row account-total">
         <div>
@@ -348,16 +351,17 @@ export function Accounts() {
         </div>
         <Refresh />
       </section>
-      <div className="dashboard-grid">
+      <div className="dashboard-grid accounts-details-grid">
         {accounts.map((a) => (
           <section
             key={a.accountId}
             id={"account-" + a.accountId}
-            className="mt-4 stack"
+            className="account-detail-col stack"
           >
             <AccountCard account={a} />
-            <div className="row">
-              <details>
+            <Manage account={a} />
+            <div className="row account-detail-links">
+              <details className="funding-id-details">
                 <summary className="cursor-pointer text-sm">
                   Account ID for initial funding
                 </summary>
@@ -365,7 +369,7 @@ export function Accounts() {
               </details>
               {canSend(a) && (
                 <Link
-                  className="accent"
+                  className="accent font-semibold text-sm"
                   to="/transfer"
                   onClick={() => select(a.accountId)}
                 >

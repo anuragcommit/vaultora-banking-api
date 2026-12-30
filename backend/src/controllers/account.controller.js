@@ -1,3 +1,4 @@
+import { notifyUser } from "../services/notification.service.js";
 import mongoose from "mongoose";
 
 import { randomInt, createHmac, timingSafeEqual } from "node:crypto";
@@ -677,8 +678,10 @@ const createAccount = asyncHandler(async (req, res) => {
 
 
     // Send confirmation only after commit.
-    sendAccountCreatedEmail(accountHolder.email, accountDetails).catch(() => {
-        console.error("Account creation email failed");
+    notifyUser(userId, "ACCOUNT_CREATED", {
+        account: createdAccount._id,
+        eventId: createdAccount._id,
+        sendEmail: () => sendAccountCreatedEmail(accountHolder.email, accountDetails)
     });
 
 
@@ -898,7 +901,7 @@ export const setPrimaryAccount = asyncHandler(async (req, res) => {
     const session = await mongoose.startSession();
 
     try {
-        await session.withTransaction(async () => {
+        const changed = await session.withTransaction(async () => {
             const account = await Account.findOne({
                 ...filter,
                 status: "ACTIVE"
@@ -927,7 +930,13 @@ export const setPrimaryAccount = asyncHandler(async (req, res) => {
             if (!result.modifiedCount) {
                 throw new ApiError(409, "Unable to switch primary account");
             }
+
+            return true;
         });
+
+        if (changed) {
+            notifyUser(filter.user, "PRIMARY_ACCOUNT_CHANGED", { account: filter._id });
+        }
     } catch (error) {
         if (error.code === 11000 || error.code === 112 || error.hasErrorLabel?.("TransientTransactionError")) {
             throw new ApiError(409, "Primary account changed. Please retry");
@@ -1013,9 +1022,77 @@ export const requestAccountClosure = asyncHandler(async (req, res) => {
         await session.endSession();
     }
 
+    notifyUser(filter.user, "ACCOUNT_CLOSURE_REQUESTED", {
+        account: request.account,
+        eventId: request._id
+    });
+
     return res.status(201).json(new ApiResponse(
         201,
         { requestId: request._id, accountId: request.account, status: request.status },
         "Account closure requested successfully"
+    ));
+});
+
+
+const getClosureFilter = async (req) => {
+    const filter = getCustomerAccountFilter(req);
+
+    if (!await Account.exists(filter)) {
+        throw new ApiError(404, "Account not found");
+    }
+
+    return { user: filter.user, account: filter._id };
+};
+
+
+const getClosureDetails = (request) => {
+    return {
+        requestId: request._id,
+        accountId: request.account,
+        status: request.status,
+        reason: request.reason ?? null,
+        cancelledAt: request.cancelledAt ?? null,
+        createdAt: request.createdAt,
+        updatedAt: request.updatedAt
+    };
+};
+
+
+export const getClosureRequestStatus = asyncHandler(async (req, res) => {
+    const filter = await getClosureFilter(req);
+    const request = await AccountClosureRequest.findOne(filter)
+        .sort({ createdAt: -1, _id: -1 })
+        .lean();
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        request ? getClosureDetails(request) : null,
+        request ? "Closure request fetched successfully" : "No closure request found"
+    ));
+});
+
+
+export const cancelClosureRequest = asyncHandler(async (req, res) => {
+    const filter = await getClosureFilter(req);
+    const request = await AccountClosureRequest.findOneAndUpdate(
+        { ...filter, status: "PENDING" },
+        { $set: { status: "CANCELLED", cancelledAt: new Date() } },
+        { runValidators: true, returnDocument: "after" }
+    );
+
+    if (!request) {
+        throw new ApiError(409, "No pending closure request to cancel");
+    }
+
+    notifyUser(filter.user, "ACCOUNT_CLOSURE_CANCELLED", {
+        account: request.account,
+        eventId: request._id
+    });
+
+    return res.status(200).json(new ApiResponse(
+        200,
+        getClosureDetails(request),
+        "Closure request cancelled successfully"
     ));
 });

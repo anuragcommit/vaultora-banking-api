@@ -134,7 +134,23 @@ export function Fields({ fields, values, setValues, submitted }) {
           <div key={key}>
             <label htmlFor={key}>{labels[key]}</label>
             <div className="field">
-              {options[key] ? (
+              {key === "vaultoraId" ? (
+                <>
+                  {" "}
+                  <input
+                    {...props}
+                    value={values[key].split("@")[0]}
+                    onChange={(e) => {
+                      const v = e.target.value.split("@")[0];
+                      setValues({ ...values, [key]: v ? v + "@vaultora" : "" });
+                    }}
+                    placeholder="your.name"
+                    autoCapitalize="none"
+                    aria-label="Vaultora ID"
+                  />{" "}
+                  <span className="idSuffix">@vaultora</span>
+                </>
+              ) : options[key] ? (
                 <select {...props}>
                   <option value="">Choose…</option>
                   {Object.entries(options[key]).map(([v, label]) => (

@@ -16,6 +16,12 @@ const customerProfileSchema = new mongoose.Schema({
         immutable: true,
         match: [/^VLT-\d{4}-\d{4}$/, "Invalid customer id"]
     },
+    requestedVaultoraId: {
+        type: String,
+        lowercase: true,
+        trim: true,
+        match: [/^[a-z0-9._-]{3,30}@vaultora$/, "Invalid vaultora id"],
+    },
     vaultoraId: {
         type: String,
         lowercase: true,

@@ -32,3 +32,9 @@ PROGRESS.md
 TASKS.md
 BACKEND_REQUIREMENTS.md
 .agents/rules/project-context.md
+
+# AI agent configuration
+.agents/
+
+# Postman workspace
+backend/postman/

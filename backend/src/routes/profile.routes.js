@@ -2,22 +2,11 @@ import { getMyProfile, completeOnboarding, saveOnboardingDraft, checkVaultoraIdA
 import { Router } from "express";
 import jwtVerify from "../middleware/auth.middleware.js";
 import { requireCompleteProfile } from "../middleware/requireCompleteProfile.middleware.js";
-import {rateLimit} from "express-rate-limit";
+import { availabilityLimiter } from "../middleware/rateLimiters.js";
 
 
 const router = Router();
 
-
-const availabilityLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    limit: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: {
-        success: false,
-        message: "Too many requests. Please try again later."
-    }
-});
 
 router.use(jwtVerify);
 router.route('/me').get(getMyProfile).patch(requireCompleteProfile, updateCustomerProfile);

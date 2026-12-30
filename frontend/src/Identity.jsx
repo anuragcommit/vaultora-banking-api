@@ -48,6 +48,7 @@ export function Identifier({ id, reference = false }) {
   const number = id.startsWith("VLT");
   const label = number ? "account number" : "account ID";
   if (privateMode) return <code>••••••••</code>;
+  if (number && id.includes("*")) return <code>{id}</code>;
   return (
     <div className="identifier">
       <code>
@@ -180,7 +181,6 @@ export function PasswordAction() {
 }
 
 export function Profile() {
-  const dateStyle = useDisplay((s) => s.dateStyle);
   const { user, profile, update, accounts, accountState } = useSession(),
     privacy = useOutletContext();
   const [editing, edit] = useState(false),
@@ -203,145 +203,173 @@ export function Profile() {
       wait(false);
     }
   }
+  const readableStatus = (value) =>
+    typeof value === "string" && value
+      ? value.toLowerCase().replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase())
+      : "—";
+  const maskedMobile =
+    !privacy && profile.mobileNumber
+      ? "••••••" + String(profile.mobileNumber).slice(-4)
+      : profile.mobileNumber;
   return (
-    <div className="customer-profile settings">
-      <section className="panel stack profile">
-        <div className="row">
-          <h2>Profile</h2>
-          <span className="avatar">{privacy ? "•" : initials(user.name)}</span>
-        </div>
-        <Details
-          fields={["profileStatus", "customerId", "vaultoraId"]}
-          data={profile}
-          privacy={privacy}
-        />
-        {profile.profileStatus !== "COMPLETED" && (
-          <Link className="btn" to="/onboarding">
-            Complete Profile
-          </Link>
-        )}
-        <h3>Personal information</h3>
-        {editing && !privacy ? (
-          <form className="stack" onSubmit={save}>
-            <label htmlFor="name">Full name</label>
-            <div className="field">
-              <input
-                id="name"
-                autoFocus
-                value={name}
-                disabled={busy}
-                onChange={(e) => set(e.target.value)}
-                required
-              />
+    <div className="customer-profile settings profile-page">
+      <div className="stack">
+        <section className="panel stack profile">
+          <div className="row profile-hero">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="avatar profile-avatar">
+                {privacy ? "•" : initials(user.name)}
+              </span>
+              <div className="min-w-0">
+                <h2>{privacy ? "••••" : user.name}</h2>
+                <p className="muted-note text-sm truncate">
+                  {privacy ? "••••" : profile.vaultoraId || user.email}
+                </p>
+              </div>
             </div>
-            {!name.trim() && <small role="alert">Enter your name.</small>}
-            {error && <p role="alert">{error}</p>}
-            <div className="row">
+            <span
+              className="badge"
+              data-status={profile.profileStatus === "COMPLETED" ? "ACTIVE" : undefined}
+            >
+              {readableStatus(profile.profileStatus)}
+            </span>
+          </div>
+          {profile.profileStatus !== "COMPLETED" && (
+            <Link className="btn compact-btn w-fit" to="/onboarding">
+              Complete Profile
+            </Link>
+          )}
+          <div className="profile-section-head">
+            <h3>Personal information</h3>
+            {!privacy && !editing && (
               <button
-                className="btn secondary"
-                type="button"
-                disabled={busy}
-                onClick={() => edit(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="btn"
-                disabled={busy || !name.trim() || name.trim() === user.name}
-              >
-                {busy ? "Saving…" : "Save changes"}
-              </button>
-            </div>
-          </form>
-        ) : (
-          <div className="row">
-            <strong>{privacy ? "••••" : user.name}</strong>
-            {!privacy && (
-              <button
-                className="accent"
+                className="btn-link"
                 onClick={() => {
                   set(user.name);
                   fail("");
                   edit(true);
                 }}
               >
-                Edit name
+                Edit
               </button>
             )}
           </div>
-        )}
-
-        <dl>
-          <dt>Member since</dt>
-          <dd>
-            {privacy
-              ? "••••"
-              : user.createdAt
-                ? new Date(user.createdAt).toLocaleDateString("en-IN", {
-                    dateStyle,
-                    timeZone: "Asia/Kolkata",
-                  })
-                : "Unavailable"}
-          </dd>
-        </dl>
-        <Details
-          fields={["dateOfBirth", "gender", "nationality"]}
-          data={profile}
-          privacy={privacy}
-        />
-      </section>
-      <div className="stack">
-        <section className="panel stack">
-          <h3>Contact information</h3>
-          <Details
-            fields={["email", "mobileNumber"]}
-            data={{ email: user.email, mobileNumber: profile.mobileNumber }}
-            privacy={privacy}
-          />
-        </section>
-        <Profession privacy={privacy} />
-        <section className="panel stack">
-          <h3>Linked accounts</h3>
-          {accounts.map((a) => (
-            <div className="row" key={a.accountId}>
-              <div>
-                <b>{a.accountType}</b> {a.isPrimary && "· Primary"}
-                <p>
-                  {privacy
-                    ? "••••"
-                    : a.accountNumber
-                      ? "•••• " + a.accountNumber.slice(-4)
-                      : "Number unavailable"}
-                </p>
+          {editing && !privacy ? (
+            <form className="stack" onSubmit={save}>
+              <div className="field-group">
+                <label className="stack-label" htmlFor="name">
+                  Full name <span className="edit-tag">Editable</span>
+                  <div className="field">
+                    <input
+                      id="name"
+                      autoFocus
+                      value={name}
+                      disabled={busy}
+                      onChange={(e) => set(e.target.value)}
+                      required
+                    />
+                  </div>
+                </label>
+                {!name.trim() && <small role="alert">Enter your name.</small>}
               </div>
-              <small className="badge" data-status={a.status}>
-                {a.status}
-              </small>
-            </div>
-          ))}
-          {!accounts.length && (
-            <p>
-              {accountState === "ready"
-                ? "No linked accounts yet."
-                : accountState === "error"
-                  ? "Accounts unavailable."
-                  : "Loading accounts…"}
-            </p>
+              <div className="readonly-note">
+                <small>
+                  Email, mobile number, date of birth, gender and nationality are
+                  verified read-only fields.
+                </small>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              <div className="row dialog-actions">
+                <button
+                  className="btn secondary compact-btn"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    set(user.name);
+                    fail("");
+                    edit(false);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="btn compact-btn"
+                  disabled={busy || !name.trim() || name.trim() === user.name}
+                >
+                  {busy ? "Saving…" : "Save changes"}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <dl className="personal-dl">
+              <dt>Member since</dt>
+              <dd>
+                {privacy
+                  ? "••••"
+                  : user.createdAt
+                    ? new Date(user.createdAt).toLocaleDateString("en-IN", {
+                        dateStyle: "medium",
+                        timeZone: "Asia/Kolkata",
+                      })
+                    : "Unavailable"}
+              </dd>
+              <dt>Registered email</dt>
+              <dd>{privacy ? "••••" : user.email || "—"}</dd>
+              <dt>Mobile number</dt>
+              <dd>{privacy ? "••••" : maskedMobile || "—"}</dd>
+              <dt>Date of birth</dt>
+              <dd>{privacy ? "••••" : profile.dateOfBirth?.slice(0, 10) || "—"}</dd>
+              <dt>Gender</dt>
+              <dd>{privacy ? "••••" : readableStatus(profile.gender)}</dd>
+              <dt>Nationality</dt>
+              <dd>{privacy ? "••••" : profile.nationality || "—"}</dd>
+            </dl>
           )}
         </section>
-        <section className="panel profile-links">
-          <h3>Manage your profile</h3>
-          <Link className="action-row" to="/accounts">
-            <Wallet />
-            My accounts
-            <ChevronRight />
-          </Link>
-          <Link className="action-row" to="/settings">
-            <Palette />
-            Settings
-            <ChevronRight />
-          </Link>
-          <PasswordAction />
+      </div>
+      <div className="stack">
+        <Profession privacy={privacy} />
+        <section className="panel stack">
+          <h3>Banking information</h3>
+          <Details
+            fields={["customerId", "vaultoraId", "profileStatus"]}
+            data={profile}
+            privacy={privacy}
+          />
+          <div className="linked-accounts-block">
+            <h4 className="profile-subhead">Linked accounts</h4>
+            {accounts.map((a) => (
+              <div className="row linked-account-row" key={a.accountId}>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <b>{readableStatus(a.accountType)}</b>
+                    {a.isPrimary && (
+                      <span className="badge primary-status-badge">Primary</span>
+                    )}
+                  </div>
+                  <p className="tabular-nums">
+                    {privacy
+                      ? "••••"
+                      : a.accountNumber
+                        ? "•••• " + a.accountNumber.slice(-4)
+                        : "Number unavailable"}
+                  </p>
+                </div>
+                <small className="badge" data-status={a.status}>
+                  {readableStatus(a.status)}
+                </small>
+              </div>
+            ))}
+            {!accounts.length && (
+              <p className="muted-note text-sm">
+                {accountState === "ready"
+                  ? "No linked accounts yet."
+                  : accountState === "error"
+                    ? "Accounts unavailable."
+                    : "Loading accounts…"}
+              </p>
+            )}
+          </div>
         </section>
       </div>
     </div>
